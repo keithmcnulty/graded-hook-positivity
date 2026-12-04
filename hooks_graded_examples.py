@@ -1,0 +1,1042 @@
+#!/usr/bin/env python3
+"""Checks for the paper "A proof of Haiman's conjecture for hook shapes".  Every number printed in the
+paper is asserted here, and every statement of the paper is checked exactly for n <= NMAX (default 5).
+
+Mathematics (notation of the paper).
+  * H_n = Hecke algebra of S_n over Z[q], T_s^2 = (q-1) T_s + q.  Elements are dicts {permutation: polynomial}; a
+    polynomial is a dict {degree: coefficient}.  Permutations are tuples of values, 0-indexed inside the script and
+    printed 1-indexed; (ab)(x) = a(b(x)), so right multiplication by s_i exchanges positions i, i+1.
+  * K_u = q^{l(u)/2} C'_u = sum_x P_{x,u}(q) T_x  (monimm.kazhdan_lusztig).
+  * delta_v = s_{v-1}...s_1 and  h T_{delta_v} = sum_c T_{delta_c} iota(h)_{c,v},  iota(h)_{c,v} in H_{n-1}
+    (Section 3).  Theorem 3.1: iota(K_u)_{c,v} = sum_{u'} m^{(v,c)}_{u',u}(q) K_{u'} with m in N[q].
+  * N_k = H_n (x)_{H(S_{n-k})} eps with basis b_x, x an injective sequence of length k, and b'_x = (-1)^{l(d_x)} b_x.
+    Definition 4.1:  Phi^(b)_{v,rho}(h) = sgn(rho) (-1)^{b-1} sum_c <b'_c, h b'_{(v, rho c_1, .., rho c_{b-2})}>.
+    Lemma 4.2 (recursion through iota and the closure lemma of [McN I, Lemma 4.5]), Lemma 4.3 (q = 1),
+    Lemma 4.5 (N_1: T_s + 1 has rank one), Theorem 4.7 (positivity on K_u, u != e).
+  * Section 7 (unimodality): the sets G_{R,m} of Definition 7.3, the elements b_c and w_c of Section 7.6 with
+    Lemmas 7.16 and 7.18 (R <= 5, m <= 10), Figure 1, Examples 7.A and 7.B.  The factors beta_c and sigma_c(w) of
+    Example 7.B are computed by hook_formula_check.py (they need the decomposition of Theorem 7.13; see Remark 7.22);
+    this script checks their centres and that the terms add up to the independently computed hook values.
+  * Section 5: theta_k(h) = tr_{N_k}(h C_k); sum_k theta_k = n eps (Lemma 5.2); theta_k is the trace with characteristic
+    (-1)^{k-1} p_k e_{n-k}; sum_v Phi^(a)_{v,e} = phi^{(a,1^{n-a})}_q.  The monomial traces phi^lambda_q(T_x) used for
+    comparison come from the Geck-Pfeiffer class polynomials of monimm.kl_graded (the engine of [McN II]), which is
+    independent of everything in the paper.
+
+Usage:  python hooks_graded_examples.py [--nmax 5]        (25 s at nmax = 5, 20 min at nmax = 6)
+"""
+import functools
+import argparse, itertools, os, sys
+from functools import lru_cache
+
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')]
+from monimm.kazhdan_lusztig import KazhdanLusztig
+from monimm.kl_extremal import ExtremalKL
+from monimm.kl_graded import hecke_traces
+from monimm.ordering import kostka
+
+# ---------------------------------------------------------------------------------------------------------------
+# polynomials and the Hecke algebra
+# ---------------------------------------------------------------------------------------------------------------
+
+def padd(a, b, s=1):
+    out = dict(a)
+    for k, v in b.items():
+        out[k] = out.get(k, 0) + s * v
+    return {k: v for k, v in out.items() if v}
+
+
+def pmul(a, b):
+    out = {}
+    for i, x in a.items():
+        for j, y in b.items():
+            out[i + j] = out.get(i + j, 0) + x * y
+    return {k: v for k, v in out.items() if v}
+
+
+def pstr(a):
+    if not a:
+        return '0'
+    t = []
+    for k in sorted(a):
+        c = a[k]
+        m = '' if k == 0 else ('q' if k == 1 else f'q^{k}')
+        t.append((f'{c}' if (c != 1 or not m) else '') + m if c > 0 else f'({c}){m}')
+    return ' + '.join(t)
+
+
+def in_N(a):
+    return all(v > 0 for v in a.values())
+
+
+def at_one(a):
+    return sum(a.values())
+
+
+def L(p):
+    return sum(1 for a in range(len(p)) for b in range(a + 1, len(p)) if p[a] > p[b])
+
+
+def sgn(p):
+    return -1 if L(p) % 2 else 1
+
+
+def hadd(A, B, s=None):
+    s = {0: 1} if s is None else s
+    out = {w: dict(p) for w, p in A.items()}
+    for w, p in B.items():
+        r = padd(out.get(w, {}), pmul(p, s))
+        if r:
+            out[w] = r
+        else:
+            out.pop(w, None)
+    return out
+
+
+def times_s(A, i):
+    """A T_{s_i} (s_i exchanges positions i, i+1)."""
+    out = {}
+    for w, p in A.items():
+        ws = list(w); ws[i], ws[i + 1] = ws[i + 1], ws[i]; ws = tuple(ws)
+        if w[i] < w[i + 1]:
+            out = hadd(out, {ws: p})
+        else:
+            out = hadd(out, {ws: pmul(p, {1: 1}), w: pmul(p, {1: 1, 0: -1})})
+    return out
+
+
+def reduced_word(w):
+    """Indices i_1, .., i_r with w = s_{i_1} ... s_{i_r} (as right multiplications starting from e)."""
+    w = list(w); word = []
+    while True:
+        i = next((k for k in range(len(w) - 1) if w[k] > w[k + 1]), None)
+        if i is None:
+            break
+        w[i], w[i + 1] = w[i + 1], w[i]; word.append(i)
+    return word[::-1]
+
+
+def times_T(A, d):
+    for i in reduced_word(d):
+        A = times_s(A, i)
+    return A
+
+
+def one(n):
+    return {tuple(range(n)): {0: 1}}
+
+
+def T(w):
+    return times_T(one(len(w)), w)
+
+
+_KL = {}
+
+
+def K(u):
+    """q^{l(u)/2} C'_u = sum_x P_{x,u}(q) T_x."""
+    n = len(u)
+    if n not in _KL:
+        _KL[n] = KazhdanLusztig(n)
+    kl = _KL[n]
+    out = {}
+    for x in itertools.permutations(range(n)):
+        p = kl.p(x, u)
+        d = {k: int(c) for k, c in enumerate(p) if c}
+        if d:
+            out[x] = d
+    return out
+
+
+def in_KL_basis(A, n):
+    """Coefficients of A in the basis K_u of H_n (triangular elimination from the top)."""
+    A = {w: dict(p) for w, p in A.items()}
+    out = {}
+    while A:
+        u = max(A, key=L)
+        c = A[u]
+        out[u] = c
+        A = hadd(A, K(u), {k: -v for k, v in c.items()})
+    return out
+
+
+def show(w):
+    return ''.join(str(a + 1) for a in w)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Section 3: iota and graded Billey-Braden
+# ---------------------------------------------------------------------------------------------------------------
+
+def delta(v, n):
+    """delta_v = s_{v-1}...s_1 (0-indexed v): value v at position 0, the rest increasing."""
+    return (v,) + tuple(x for x in range(n) if x != v)
+
+
+def iota(A, v):
+    """dict c -> iota(A)_{c,v} in H_{n-1}."""
+    n = len(next(iter(A)))
+    B = times_T(A, delta(v, n))
+    out = {}
+    for y, p in B.items():
+        c = y[0]
+        yp = tuple(a - (a > c) for a in y[1:])
+        out.setdefault(c, {})[yp] = p
+    return out
+
+
+def check_gbb(n):
+    """Theorem 3.1 for every u, v, c; returns the number of non-zero multiplicities."""
+    cnt = 0
+    for u in itertools.permutations(range(n)):
+        Ku = K(u)
+        for v in range(n):
+            for c, h in iota(Ku, v).items():
+                for up, m in in_KL_basis(h, n - 1).items():
+                    assert in_N(m), (u, v, c, up, m)
+                    cnt += 1
+    return cnt
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Section 4: the modules N_k and the per-vertex functionals
+# ---------------------------------------------------------------------------------------------------------------
+
+def rep(x, n):
+    """Minimal coset representative with first values x."""
+    return tuple(x) + tuple(a for a in range(n) if a not in x)
+
+
+def on_N(A, x, k):
+    """A b'_x in N_k, as dict {sequence: polynomial} in the basis b'."""
+    n = len(next(iter(A)))
+    d = rep(x, n)
+    B = times_T(A, d)
+    out = {}
+    for y, p in B.items():
+        z = y[:k]
+        # T_y (x) 1 = (-1)^{l(y) - l(d_z)} b_z, and b_z = (-1)^{l(d_z)} b'_z; the input carried (-1)^{l(d)}
+        s = (-1) ** (L(y) + L(d))
+        out[z] = padd(out.get(z, {}), p, s)
+    return {z: p for z, p in out.items() if p}
+
+
+def compose(a, b):
+    return tuple(a[b[x]] for x in range(len(b)))
+
+
+def closure(rho, v, c):
+    """(rho', v') of [McN I, Lemma 4.5], or None if c is the anchor."""
+    m = len(rho); t = rho[c]
+    if t == v:
+        return None
+    psi = list(range(m)); psi[v] = t
+    std_v = {x: x - (x > v) for x in range(m) if x != v}
+    inv_std_c = [x + (x >= c) for x in range(m - 1)]
+    return tuple(std_v[psi[rho[inv_std_c[x]]]] for x in range(m - 1)), std_v[t]
+
+
+def good_rotations(m, v):
+    out = {tuple(range(m))}
+    for l in range(0, v):                       # down-rotation of [l, v]: rho(l) = v, rho(x) = x - 1
+        r = list(range(m)); r[l] = v
+        for x in range(l + 1, v + 1):
+            r[x] = x - 1
+        out.add(tuple(r))
+    for h in range(v + 1, m):                   # up-rotation of [v, h]: rho(h) = v, rho(x) = x + 1
+        r = list(range(m)); r[h] = v
+        for x in range(v, h):
+            r[x] = x + 1
+        out.add(tuple(r))
+    return sorted(out)
+
+
+def Phi_closed(b, v, rho, A):
+    """Definition 4.1."""
+    n = len(rho)
+    tot = {}
+    anchor = rho.index(v)
+    for c in itertools.permutations([x for x in range(n) if x != anchor], b - 1):
+        x_in = (v,) + tuple(rho[a] for a in c[:b - 2]) if b >= 2 else ()
+        col = on_N(A, x_in, b - 1)
+        tot = padd(tot, col.get(tuple(c), {}))
+    s = sgn(rho) * (-1) ** (b - 1)
+    return {k: s * a for k, a in tot.items()}
+
+
+@lru_cache(maxsize=None)
+def Phi_T(b, v, rho, x):
+    """Phi^(b)_{v,rho}(T_x) by the recursion of Lemma 4.2."""
+    if b == 1:
+        return tuple(sorted({0: sgn(rho) * (-1) ** L(x)}.items()))
+    out = {}
+    for c, h in iota(T(x), v).items():
+        cl = closure(rho, v, c)
+        if cl is None:
+            continue
+        rhop, vp = cl
+        for yp, p in h.items():
+            out = padd(out, pmul(p, dict(Phi_T(b - 1, vp, rhop, yp))))
+    return tuple(sorted(out.items()))
+
+
+def Phi(b, v, rho, A):
+    out = {}
+    for x, p in A.items():
+        out = padd(out, pmul(p, dict(Phi_T(b, v, rho, x))))
+    return out
+
+
+def F_q1(b, v, sigma):
+    """f^(b)_v(sigma) = (-1)^{b-1} sgn(sigma) [cycle through v has length >= b]."""
+    k, x = 1, sigma[v]
+    while x != v:
+        x = sigma[x]; k += 1
+    return (-1) ** (b - 1) * sgn(sigma) * (k >= b)
+
+
+def monotone_path(u):
+    """Word (i_1, .., i_r) if u = s_{i_1}...s_{i_r} with consecutive indices in monotone order, else None."""
+    w = reduced_word(u)
+    if not w or len(set(w)) != len(w):
+        return None
+    for cand in (sorted(w), sorted(w, reverse=True)):
+        if all(abs(cand[i + 1] - cand[i]) == 1 for i in range(len(cand) - 1)):
+            if tuple(T_word(cand, len(u))) == tuple(u):
+                return cand
+    return None
+
+
+def T_word(word, n):
+    w = list(range(n))
+    for i in word:
+        w[i], w[i + 1] = w[i + 1], w[i]
+    return w
+
+
+def check_bottom(n):
+    """Lemma 4.5: matrix of K_u on N_1 in the basis b_c (not b'_c)."""
+    paths = 0
+    for u in itertools.permutations(range(n)):
+        if L(u) == 0:
+            continue
+        Ku = K(u)
+        M = {}
+        for v in range(n):
+            col = on_N(Ku, (v,), 1)
+            for (c,), p in col.items():
+                M[(c, v)] = {k: a * (-1) ** (c + v) for k, a in p.items()}     # back to the basis b
+        word = monotone_path(u)
+        if word is None:
+            assert not M, (u, M)
+            continue
+        paths += 1
+        r = len(word)
+        kappa = sum(1 for k in range(r - 1) if word[k + 1] == word[k] + 1)       # phi_i(w_{i+1}) = q
+        pred = {}
+        for c in (word[0], word[0] + 1):
+            for v, e in ((word[-1], 0), (word[-1] + 1, 1)):                     # phi_i(b_i) = 1, phi_i(b_{i+1}) = q
+                pred[(c, v)] = {kappa + e: 1}
+        assert M == pred, (u, M, pred)
+    return paths
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Section 5: the operators C_k and the traces theta_k
+# ---------------------------------------------------------------------------------------------------------------
+
+def theta(k, A):
+    """tr_{N_k}(A C_k), C_k b'_{(x_1..x_k)} = b'_{(x_k, x_1, .., x_{k-1})}."""
+    n = len(next(iter(A)))
+    tot = {}
+    for x in itertools.permutations(range(n), k):
+        y = (x[-1],) + x[:-1]
+        tot = padd(tot, on_N(A, y, k).get(x, {}))
+    return tot
+
+
+def trace_R(k, A):
+    """tr_{N_k}(A R_k), R_k b'_x = sum_{y not in x} b'_{(y, x_1, .., x_{k-1})}."""
+    n = len(next(iter(A)))
+    tot = {}
+    for x in itertools.permutations(range(n), k):
+        for y in range(n):
+            if y not in x:
+                tot = padd(tot, on_N(A, (y,) + x[:-1], k).get(x, {}))
+    return tot
+
+
+def coeff_pk_e(lam, k):
+    """Coefficient of m_lam in p_k e_{n-k} = <p_k e_{n-k}, h_lam>."""
+    return sum(1 for i, a in enumerate(lam) if a in (k, k + 1) and all(b == 1 for j, b in enumerate(lam) if j != i))
+
+
+class Traces:
+    """phi^lambda_q(T_x) for all x in S_n and lambda |- n, from Geck-Pfeiffer class polynomials."""
+
+    def __init__(self, n):
+        Kx = ExtremalKL(n)
+        Tr = hecke_traces(Kx)
+        self.parts = [tuple(int(a) for a in q if a > 0) for q in Kx.tables.parts]
+        perms = [tuple(int(a) for a in q) for q in Kx.tables.perms]
+        mn = min(perms[0])
+        self.val = {}
+        for pi, w in enumerate(perms):
+            x = tuple(t - mn for t in w)
+            for li, lam in enumerate(self.parts):
+                self.val[(x, lam)] = {k: int(c) for k, c in enumerate(Tr[pi, li]) if c}
+
+    def phi(self, lam, A):
+        out = {}
+        for x, p in A.items():
+            out = padd(out, pmul(p, self.val[(x, lam)]))
+        return out
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Section 3, Levi form: (K_u)_{d'd} in H_k (x) H_{n-k}  (Theorem 3.2, Corollary 3.3)
+# ---------------------------------------------------------------------------------------------------------------
+
+def std(seq):
+    srt = sorted(seq)
+    return tuple(srt.index(a) for a in seq)
+
+
+def coset_reps(n, k):
+    """D: minimal representatives d of the left cosets of S_k x S_{n-k}, increasing on [k] and on its complement."""
+    for J in itertools.combinations(range(n), k):
+        yield J + tuple(x for x in range(n) if x not in J)
+
+
+def levi_blocks(A, k):
+    """h -> {d': h_{d'}} where h = sum_{d'} T_{d'} h_{d'}, h_{d'} a dict (y'', y') -> polynomial."""
+    out = {}
+    for y, p in A.items():
+        dp = tuple(sorted(y[:k])) + tuple(sorted(y[k:]))
+        out.setdefault(dp, {})[(std(y[:k]), std(y[k:]))] = p
+    return out
+
+
+def in_KL_basis_levi(B, k, m):
+    """Coefficients of an element of H_k (x) H_m in the basis K_{u''} (x) K_{u'}."""
+    by = {}
+    for (a, b), p in B.items():
+        by.setdefault(b, {})[a] = p
+    half = {}
+    for b, Aa in by.items():
+        for u2, c in in_KL_basis(Aa, k).items():
+            half.setdefault(u2, {})[b] = c
+    out = {}
+    for u2, Ab in half.items():
+        for u1, c in in_KL_basis(Ab, m).items():
+            if c:
+                out[(u2, u1)] = c
+    return out
+
+
+def levi_multiplicities(u, k):
+    """{(d, d'): {(u'', u'): m^{(d,d')}_{u'',u',u}}} for every d, d' in D."""
+    n = len(u)
+    Ku = K(u)
+    out = {}
+    for d in coset_reps(n, k):
+        for dp, B in levi_blocks(times_T(Ku, d), k).items():
+            out[(d, dp)] = in_KL_basis_levi(B, k, n - k)
+    return out
+
+
+def monomial_product(mu, nu, n):
+    """{kappa: coefficient of m_kappa in m_mu m_nu}, for |mu| + |nu| = n."""
+    pad = lambda lam: tuple(lam) + (0,) * (n - len(lam))
+    out = {}
+    A = set(itertools.permutations(pad(mu))); Bs = set(itertools.permutations(pad(nu)))
+    for a in A:
+        for b in Bs:
+            c = tuple(x + y for x, y in zip(a, b))
+            if all(c[i] >= c[i + 1] for i in range(n - 1)):
+                kap = tuple(x for x in c if x)
+                out[kap] = out.get(kap, 0) + 1
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Section 6, consequences: graded semiring, hook chain, Murnaghan-Nakayama (Corollaries 6.3-6.5)
+# ---------------------------------------------------------------------------------------------------------------
+
+def partitions(n, mx=None):
+    mx = n if mx is None else mx
+    if n == 0:
+        yield ()
+        return
+    for a in range(min(n, mx), 0, -1):
+        for rest in partitions(n - a, a):
+            yield (a,) + rest
+
+
+def schur_in_m(mu):
+    """s_mu = sum_lam K_{mu,lam} m_lam (Kostka numbers from monimm.ordering)."""
+    return {lam: kostka(mu, lam) for lam in partitions(sum(mu)) if kostka(mu, lam)}
+
+
+def m_times(A, B, n):
+    """Product of two symmetric functions given in the monomial basis, of total degree n."""
+    out = {}
+    for mu, a in A.items():
+        for nu, b in B.items():
+            for kap, c in monomial_product(mu, nu, n).items():
+                out[kap] = out.get(kap, 0) + a * b * c
+    return out
+
+
+def border_strips(mu, k):
+    """[(lam, height)] for the lam with lam/mu a border strip of k boxes; height = rows - 1."""
+    n = sum(mu) + k
+    out = []
+    for lam in partitions(n):
+        m = tuple(mu) + (0,) * (len(lam) - len(mu))
+        if len(m) > len(lam) or any(lam[i] < m[i] for i in range(len(lam))):
+            continue
+        rows = [i for i in range(len(lam)) if lam[i] > m[i]]
+        if rows != list(range(rows[0], rows[-1] + 1)):
+            continue
+        # consecutive rows of the strip overlap in exactly one column: no 2 x 2 square, and connected
+        if all(lam[i + 1] == m[i] + 1 for i in rows[:-1]):
+            out.append((lam, len(rows) - 1))
+    return out
+
+
+def check_consequences(n):
+    """Corollaries 6.3-6.5 at every K_u, u in S_n.  Returns the numbers of traces tested."""
+    Tr = Traces(n)
+    parts = list(partitions(n))
+    perms = list(itertools.permutations(range(n)))
+    val = {u: {lam: Tr.phi(lam, K(u)) for lam in parts} for u in perms}
+
+    def ev(A, u):                       # the trace with characteristic A (monomial basis) at K_u
+        out = {}
+        for lam, c in A.items():
+            out = padd(out, val[u][lam], c)
+        return out
+
+    def symmetric(p, u):
+        return all(p.get(k, 0) == p.get(L(u) - k, 0) for k in range(L(u) + 1)) and (not p or max(p) <= L(u))
+
+    hookp = lambda a, m: tuple([a] + [1] * (m - a))
+    chi = {mu: schur_in_m(mu) for mu in parts}
+    cnt = [0, 0, 0]
+    # Corollary 6.3 on the generators of degree two: s_mu m_hook
+    for k in range(1, n):
+        for mu in partitions(k):
+            for a in range(1, n - k + 1):
+                A = m_times(schur_in_m(mu), {hookp(a, n - k): 1}, n)
+                for u in perms:
+                    p = ev(A, u)
+                    assert in_N(p) and symmetric(p, u), (n, mu, a, u, p)
+                cnt[0] += 1
+    # Corollary 6.4: the hook chain, and the identity ch D_k = sum_j h_j m_(k-j,1^(n-k))
+    for k in range(2, n + 1):
+        D = padd(chi[hookp(k, n)], {}, 1)
+        D = {lam: (k - 1) * c for lam, c in D.items()}
+        D = padd(D, chi[hookp(k - 1, n)], -(n - k + 1))
+        rhs = {}
+        for j in range(0, k - 1):
+            hj = {nu: 1 for nu in partitions(j)}
+            rhs = padd(rhs, m_times(hj, {hookp(k - j, n - j): 1}, n))
+        assert D == rhs, (n, k, D, rhs)
+        for u in perms:
+            assert in_N(ev(D, u)), (n, k, u)
+        cnt[1] += 1
+    # Corollary 6.5: Murnaghan-Nakayama
+    for k in range(1, n + 1):
+        for mu in partitions(n - k):
+            A = {}
+            for lam, ht in border_strips(mu, k):
+                A = padd(A, chi[lam], (-1) ** ht)
+            assert A == m_times(schur_in_m(mu), {(k,): 1}, n), (n, mu, k)
+            for u in perms:
+                assert in_N(ev(A, u)), (n, mu, k, u)
+            cnt[2] += 1
+    return cnt, ev, chi
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the checks
+# ---------------------------------------------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------------------------------------------
+# Section 7: unimodality.  The sets G_{R,m}, the elements b_c and w_c, and the examples
+# ---------------------------------------------------------------------------------------------------------------
+
+def lis_len(u):
+    best = []
+    for i, a in enumerate(u):
+        best.append(1 + max([best[j] for j in range(i) if u[j] < a], default=0))
+    return max(best, default=0)
+
+
+def in_G(c, R):
+    """Definition 7.3 (0-indexed word c): the values >= R occur in increasing order, every cycle meets [R]."""
+    m = len(c)
+    big = [a for a in c if a >= R]
+    if big != sorted(big):
+        return False
+    seen = set()
+    for r in range(R):
+        x = r
+        while x not in seen:
+            seen.add(x); x = c[x]
+    return len(seen) == m
+
+
+def chain_data(c, R):
+    """(sigma, k) of Definition 7.3 and the list of beads of each chain."""
+    sigma, beads = [], []
+    for r in range(R):
+        x, ch = c[r], []
+        while x >= R:
+            ch.append(x); x = c[x]
+        sigma.append(x); beads.append(ch)
+    return tuple(sigma), beads
+
+
+def from_numbering(sigma, labels, m):
+    """The permutation whose chain of the root r runs through labels[r] and ends at sigma[r]."""
+    c = [None] * m
+    for r, ch in enumerate(labels):
+        path = [r] + list(ch)
+        for x, y in zip(path, path[1:]):
+            c[x] = y
+        c[path[-1]] = sigma[r]
+    return tuple(c)
+
+
+def layer_element(sigma, k):
+    R = len(sigma); m = R + sum(k); labels = [[] for _ in range(R)]; nxt = R
+    for t in range(max(k, default=0)):
+        for r in range(R):
+            if k[r] > t:
+                labels[r].append(nxt); nxt += 1
+    return from_numbering(sigma, labels, m)
+
+
+def block_elements(sigma, k):
+    """b_c and w_c of Section 7.6, and the steps of Lemma 7.18 (each step is checked to be as in Lemma 7.17)."""
+    R = len(sigma); m = R + sum(k); labels = [[] for _ in range(R)]; nxt = R; blocks = []
+    for r in sorted((r for r in range(R) if k[r]), key=lambda r: (k[r], r)):
+        labels[r] = list(range(nxt, nxt + k[r])); blocks.append((r, nxt, nxt + k[r] - 1)); nxt += k[r]
+    b = from_numbering(sigma, labels, m)
+    w = list(b)
+    for r in range(R):
+        if k[r]:
+            a, e = labels[r][0], labels[r][-1]
+            w[r] = e
+            for j in range(a, e):
+                w[j] = a + e - 1 - j
+            w[e] = sigma[r]
+    w = tuple(w)
+    # replay the proof of Lemma 7.18: exchange the values i, i+1 (i >= R, 0-indexed) when i stands to the left of
+    # i + 1 and the positions i, i + 1 carry a descent
+    cur = list(b)
+
+    def exchange(i):
+        pi, pj = cur.index(i), cur.index(i + 1)
+        assert i >= R and pi < pj and cur[i] > cur[i + 1], (sigma, k, cur, i)
+        cur[pi], cur[pj] = i + 1, i
+
+    def treat(a, e):                     # block [a, e]; its root is the position that carries the value a
+        if a == e:
+            return
+        treat(a + 1, e)
+        for i in range(a, e):
+            exchange(i)
+    for r, a, e in blocks:
+        treat(a, e)
+    assert tuple(cur) == w, (sigma, k, cur, w)
+    return b, w
+
+
+def compositions(total, parts):
+    if parts == 1:
+        yield (total,); return
+    for a in range(total + 1):
+        for rest in compositions(total - a, parts - 1):
+            yield (a,) + rest
+
+
+def sym_unimodal(p, twice_centre):
+    """p (dict degree -> coefficient) is in N[q], symmetric about q^(twice_centre / 2) and unimodal."""
+    if not p:
+        return True
+    if any(c < 0 for c in p.values()) or any(p.get(j, 0) != p.get(twice_centre - j, 0) for j in list(p)):
+        return False
+    return all(p.get(j, 0) <= p.get(j + 1, 0) for j in range(0, twice_centre // 2) if 2 * (j + 1) <= twice_centre)
+
+
+def check_unimodal_section(nmax):
+    from math import comb, factorial
+    P = lambda s: tuple(int(a) - 1 for a in s)
+    # Definition 7.3 and Lemma 7.4(1), by brute force over S_m
+    for m in range(1, 7):
+        for R in range(0, m + 1):
+            G = [c for c in itertools.permutations(range(m)) if in_G(c, R)]
+            assert len(G) == (factorial(R) * comb(m - 1, R - 1) if R else 0), (R, m, len(G))
+            for c in itertools.permutations(range(m)):
+                big = [a for a in c if a >= R]
+                if big == sorted(big):
+                    assert in_G(c, R) == all(c.index(i) < i for i in range(R, m)), (c, R)
+            for c in G:
+                sigma, beads = chain_data(c, R)
+                assert layer_element(sigma, tuple(len(ch) for ch in beads)) == c, (c, R)
+    assert [show(c) for c in itertools.permutations(range(3)) if in_G(c, 2)] == ['132', '231', '312', '321']
+    assert [show(c) for c in itertools.permutations(range(2)) if in_G(c, 1)] == ['21']
+    assert all([c for c in itertools.permutations(range(m)) if in_G(c, 1)] == [tuple(range(1, m)) + (0,)] for m in range(1, 7))
+    print('  Definition 7.3, Lemma 7.4(1): G_{R,m} has R! binom(m-1,R-1) elements, numbered by layers, m <= 6')
+    # Lemmas 7.16 and 7.18
+    cnt = 0
+    for R in range(1, 6):
+        for m in range(R, 11):
+            for sigma in itertools.permutations(range(R)):
+                for k in compositions(m - R, R):
+                    c = layer_element(sigma, k)
+                    assert in_G(c, R)
+                    b, w = block_elements(sigma, k)
+                    sb, bb = chain_data(b, R)
+                    assert (sb, tuple(len(x) for x in bb)) == (sigma, k) and L(b) == L(c), (sigma, k, b, c)
+                    assert lis_len(w) <= R, (sigma, k, w)
+                    cnt += 1
+    print(f'  Lemmas 7.16, 7.18: l(b_c) = l(c), the steps from b_c to w_c, lis(w_c) <= R for {cnt} elements c, R <= 5, m <= 10')
+    # Figure 1
+    c = layer_element((1, 0), (2, 1)); b, w = block_elements((1, 0), (2, 1))
+    assert (show(c), show(b), show(w)) == ('34512', '43152', '53142') and lis_len(w) == 2
+    print('  Figure 1: c = 34512, b_c = 43152, w_c = 53142')
+    # Haiman's theorem as used in Proposition 7.19: s_mu occurs in Ch_w only if mu has at most lis(w) parts
+    for n in range(2, min(nmax, 5) + 1):
+        TR = Traces(n)
+        for u in itertools.permutations(range(n)):
+            Ku = K(u)
+            mono = {lam: TR.phi(lam, Ku) for lam in TR.parts}
+            for mu in TR.parts:
+                chi = {}
+                for lam in TR.parts:
+                    kk = kostka(mu, lam)
+                    if kk:
+                        chi = padd(chi, pmul({0: kk}, mono[lam]))
+                chi = {e: v for e, v in chi.items() if v}
+                assert in_N(chi), (u, mu)
+                if chi:
+                    assert len(mu) <= lis_len(u), (u, mu)
+    print(f'  Proposition 7.19: the Schur functions in Ch_w have at most lis(w) parts, n <= {min(nmax, 5)}')
+    # Example 7.A: n = 3, a = 2; one term beta_c * 1 for each w
+    T3 = Traces(3)
+    terms3 = {'123': {}, '132': {0: 1, 1: 1}, '213': {0: 1, 1: 1}, '231': {1: 1}, '312': {1: 1}, '321': {}}
+    for ws, val in terms3.items():
+        got = {e: v for e, v in T3.phi((2, 1), K(P(ws))).items() if v}
+        assert got == val and sym_unimodal(val, L(P(ws))), (ws, got)
+    print('  Example 7.A: the hook formula at n = 3, a = 2')
+    # Example 7.B: n = 4, a = 3.  The factors are computed by hook_formula_check.py (Remark 7.22); here: centres and sums
+    T4 = Traces(4)
+    table = {'3214': [('231', {0: 1, 1: 1, 2: 1}, {0: 1, 1: 1})],
+             '3412': [('3412', {2: 1}, {0: 1}), ('1342', {0: 1, 1: 1, 2: 1}, {1: 1})],
+             '4231': [('231', {0: 1, 1: 1, 2: 1}, {1: 1, 2: 1}), ('3241', {2: 1}, {0: 1, 1: 1})]}
+    values = {'3214': {0: 1, 1: 2, 2: 2, 3: 1}, '3412': {1: 1, 2: 2, 3: 1}, '4231': {1: 1, 2: 3, 3: 3, 4: 1}}
+    for ws, rows in table.items():
+        w = P(ws); tot = {}
+        for cs, beta, sg in rows:
+            c = P(cs); k = 0 if len(c) == 3 else 1
+            assert in_G(c, k + 1) and len(c) == 3 + k
+            assert sym_unimodal(beta, L(c)) and sym_unimodal(sg, L(w) - L(c)), (ws, cs)
+            tot = padd(tot, pmul(beta, sg))
+        got = {e: v for e, v in T4.phi((3, 1), K(w)).items() if v}
+        assert tot == got == values[ws] and sym_unimodal(tot, L(w)), (ws, tot, got)
+    print('  Example 7.B: the terms have the stated centres and add up to phi^(3,1)_q(K_w), w = 3214, 3412, 4231')
+    # Theorem 1.2: unimodality of every hook value, n <= nmax (independent of Section 7)
+    for n in range(1, min(nmax, 6) + 1):
+        TR = Traces(n)
+        for u in itertools.permutations(range(n)):
+            Ku = K(u)
+            for a in range(1, n + 1):
+                val = {e: v for e, v in TR.phi((a,) + (1,) * (n - a), Ku).items() if v}
+                assert sym_unimodal(val, L(u)), (u, a, val)
+    print(f'  Theorem 1.2: every hook value is in N[q], symmetric and unimodal about q^(l(w)/2), n <= {min(nmax, 6)}')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--nmax', type=int, default=5)
+    nmax = ap.parse_args().nmax
+    P = lambda s: tuple(int(a) - 1 for a in s)
+
+    print('== Section 3: graded Billey-Braden (Theorem 3.1) ==')
+    for n in range(2, nmax + 1):
+        print(f'  n = {n}: {check_gbb(n)} non-zero multiplicities m^(v,c)_(u\',u), all in N[q]')
+    # Example 3.A: n = 3, u = 321, the whole matrix iota(K_321); and the entry that is not symmetric
+    u = P('321'); Ku = K(u)
+    mat = {}
+    for v in range(3):
+        for c, h in iota(Ku, v).items():
+            mat[(c, v)] = {show(up): pstr(m) for up, m in in_KL_basis(h, 2).items()}
+    print('  Example 3.A, iota(K_321)_{c,v} in the basis K_{12}, K_{21}:')
+    for c in range(3):
+        print('    c =', c + 1, [mat.get((c, v), {}) for v in range(3)])
+    exp = {(0, 0): {'21': '1'}, (1, 0): {'21': '1'}, (2, 0): {'21': '1'},
+           (0, 1): {'21': 'q'}, (1, 1): {'21': 'q'}, (2, 1): {'21': 'q'},
+           (0, 2): {'21': 'q^2'}, (1, 2): {'21': 'q^2'}, (2, 2): {'21': 'q^2'}}
+    assert mat == exp, mat
+    for n in range(2, nmax + 1):
+        TR = {m: Traces(m) for m in range(1, n + 1)} if n <= 5 else None
+        for k in range(1, n):
+            cnt = 0
+            for u in itertools.permutations(range(n)):
+                M = levi_multiplicities(u, k)
+                for (d, dp), coeffs in M.items():
+                    for key, m in coeffs.items():
+                        assert in_N(m), (u, d, dp, key, m)
+                        cnt += 1
+                if TR is None:
+                    continue
+                # Corollary 3.3 with tau'' = phi^mu, tau' = phi^nu: ch tau = m_mu m_nu
+                Ku = K(u)
+                for mu in TR[k].parts:
+                    for nu in TR[n - k].parts:
+                        lhs = {}
+                        for kap, c in monomial_product(mu, nu, n).items():
+                            lhs = padd(lhs, pmul({0: c}, TR[n].phi(kap, Ku)))
+                        rhs = {}
+                        for (d, dp), coeffs in M.items():
+                            if d != dp:
+                                continue
+                            for (u2, u1), m in coeffs.items():
+                                rhs = padd(rhs, pmul(m, pmul(TR[k].phi(mu, K(u2)), TR[n - k].phi(nu, K(u1)))))
+                        strip = lambda P_: {e: c for e, c in P_.items() if c}
+                        assert strip(lhs) == strip(rhs), (u, k, mu, nu, lhs, rhs)
+            print(f'  n = {n}, k = {k}: {cnt} non-zero Levi multiplicities (Theorem 3.2), all in N[q]'
+                  + ('; Corollary 3.3 checked on all pairs of monomial traces' if TR else ''))
+    # Remark 3.4: n = 3, k = 2, u = 213; diagonal blocks K_21 (x) 1, 1, q and the h_2^perp coefficient 2 + 2q
+    M = levi_multiplicities(P('213'), 2)
+    diag = sorted((pstr(m), show(u2), show(u1)) for (d, dp), cf in M.items() if d == dp for (u2, u1), m in cf.items())
+    assert diag == [('1', '12', '1'), ('1', '21', '1'), ('q', '12', '1')], diag
+    triv = lambda A: {e: c for e, c in functools.reduce(padd, [pmul(pp, {L(x): 1}) for x, pp in A.items()], {}).items() if c}
+    tot = {}
+    for (d, dp), cf in M.items():
+        if d == dp:
+            for (u2, u1), m in cf.items():
+                tot = padd(tot, pmul(m, triv(K(u2))))
+    assert tot == {0: 2, 1: 2}, tot
+    print('  Remark 3.4, n = 3, k = 2, u = 213: h_2^perp coefficient 2 + 2q')
+    m2 = {(c, v): {show(up): pstr(mm) for up, mm in in_KL_basis(h, 1).items()}
+          for v in range(2) for c, h in iota(K(P('21')), v).items()}
+    assert m2 == {(0, 0): {'1': '1'}, (1, 0): {'1': '1'}, (0, 1): {'1': 'q'}, (1, 1): {'1': 'q'}}, m2
+    print('  Example 3.A, iota(K_21) = [[1, q], [1, q]]')
+    u = P('231'); Ku = K(u)
+    mat = {}
+    for v in range(3):
+        for c, h in iota(Ku, v).items():
+            mat[(c, v)] = {show(up): pstr(m) for up, m in in_KL_basis(h, 2).items()}
+    print('  Example 3.A, iota(K_231)_{c,v}:')
+    for c in range(3):
+        print('    c =', c + 1, [mat.get((c, v), {}) for v in range(3)])
+    exp231 = {(0, 0): {'21': '1'}, (1, 0): {'21': '1'},
+              (0, 1): {'12': 'q'}, (1, 1): {'12': 'q'}, (2, 1): {'21': '1'},
+              (0, 2): {'12': 'q^2'}, (1, 2): {'12': 'q^2'}, (2, 2): {'21': 'q'}}
+    assert mat == exp231, mat
+
+    print('== Section 4: per-vertex functionals ==')
+    for n in range(2, min(nmax, 4) + 1):
+        cnt = 0
+        for b in range(1, n + 1):
+            for v in range(n):
+                for rho in good_rotations(n, v):
+                    for x in itertools.permutations(range(n)):
+                        assert Phi_closed(b, v, rho, T(x)) == dict(Phi_T(b, v, rho, x)), (n, b, v, rho, x)
+                        cnt += 1
+        print(f'  n = {n}: Definition 4.1 = recursion of Lemma 4.2 on T_x: {cnt} cases')
+    for n in range(2, nmax + 1):
+        cnt = pos = 0
+        for b in range(1, n + 1):
+            for v in range(n):
+                for rho in good_rotations(n, v):
+                    for x in itertools.permutations(range(n)):
+                        assert at_one(dict(Phi_T(b, v, rho, x))) == F_q1(b, v, compose(rho, x))
+                        cnt += 1
+                        if L(x):
+                            val = Phi(b, v, rho, K(x))
+                            assert in_N(val), (n, b, v, rho, x, val)
+                            pos += 1
+        print(f'  n = {n}: Lemma 4.3 (q = 1) on {cnt} cases; Theorem 4.7 (N[q] on K_u, u != e) on {pos} cases')
+    for n in range(2, nmax + 1):
+        print(f'  n = {n}: Lemma 4.5: {check_bottom(n)} monotone paths act on N_1 by the rank-one formula, '
+              f'every other u != e acts by 0')
+    # Remark 4.4: Phi is not f o rho evaluated on T_x
+    val = dict(Phi_T(2, 1, P('1234'), P('3214')))
+    print('  Phi^(2)_{2,e}(T_3214) =', pstr(val), ' while f^(2)_2(3214) =', F_q1(2, 1, P('3214')))
+    assert val == {0: 1, 1: -1} and F_q1(2, 1, P('3214')) == 0
+
+    print('== Section 5: the traces theta_k and the graded Stembridge identity ==')
+    for n in range(2, nmax + 1):
+        Tr = Traces(n)
+        e = tuple(range(n))
+        bad = 0
+        for x in itertools.permutations(range(n)):
+            A = T(x)
+            th = [theta(k, A) for k in range(1, n + 1)]
+            eps = {0: (-1) ** L(x)}
+            tot = {}
+            for t in th:
+                tot = padd(tot, t)
+            assert tot == {0: n * eps[0]}, (x, tot)                                  # sum_k theta_k = n eps
+            for k in range(1, n + 1):
+                run = {0: n * eps[0]}
+                for j in range(k):
+                    run = padd(run, th[j], -1)
+                if n <= 4:
+                    assert trace_R(k, A) == run, (x, k)                              # Lemma 5.2
+                want = {}
+                for lam in Tr.parts:                                                 # Proposition 5.3
+                    cf = coeff_pk_e(lam, k)
+                    if cf:
+                        want = padd(want, Tr.val[(x, lam)], (-1) ** (k - 1) * cf)
+                assert th[k - 1] == want, (x, k, th[k - 1], want)
+            for a in range(1, n + 1):                                                # Theorem 5.4
+                s = {}
+                for v in range(n):
+                    s = padd(s, dict(Phi_T(a, v, e, x)))
+                kap = n if a == 1 else 1
+                tgt = {k: kap * c for k, c in Tr.val[(x, tuple([a] + [1] * (n - a)))].items()}
+                bad += (s != tgt)
+        assert bad == 0
+        print(f'  n = {n}: sum theta_k = n eps, Lemma 5.2, Proposition 5.3 and Theorem 5.4 on every T_x')
+
+    print('== Examples ==')
+    # Example 6.A: n = 3, a = 2
+    Tr = Traces(3); e = (0, 1, 2)
+    tab = {}
+    for u in itertools.permutations(range(3)):
+        row = [pstr(Phi(2, v, e, K(u))) for v in range(3)]
+        tot = pstr(Tr.phi((2, 1), K(u)))
+        tab[show(u)] = (row, tot)
+        print('  Example 6.A', show(u), row, 'sum =', tot)
+    assert tab == {'123': (['0', '0', '0'], '0'), '132': (['0', '1', 'q'], '1 + q'),
+                   '213': (['1', 'q', '0'], '1 + q'), '231': (['0', 'q', '0'], 'q'),
+                   '312': (['0', 'q', '0'], 'q'), '321': (['0', '0', '0'], '0')}, tab
+    # Example 6.B: n = 4, a = 3, vertex 1 and the totals
+    Tr = Traces(4); e = (0, 1, 2, 3)
+    got = {}
+    for u in itertools.permutations(range(4)):
+        val = Phi(3, 0, e, K(u))
+        if val:
+            got[show(u)] = pstr(val)
+    print('  Example 6.B, Phi^(3)_{1,e}(K_u) != 0:', got)
+    assert got == {'2314': '1', '3124': '1', '3214': '1 + q', '3241': 'q', '4213': 'q', '4231': 'q + q^2'}, got
+    tot = {show(u): pstr(Tr.phi((3, 1), K(u))) for u in itertools.permutations(range(4))}
+    want = {'3214': ('1 + 2q + 2q^2 + q^3', ['1 + q', 'q + q^2', 'q^2 + q^3', '0']),
+            '4231': ('q + 3q^2 + 3q^3 + q^4', ['q + q^2', 'q^2 + q^3', 'q^2 + q^3', 'q^3 + q^4']),
+            '3412': ('q + 2q^2 + q^3', ['0', 'q + q^2', 'q^2 + q^3', '0']),
+            '4321': ('0', ['0', '0', '0', '0'])}
+    for u in want:
+        per = [pstr(Phi(3, v, e, K(P(u)))) for v in range(4)]
+        s = {}
+        for v in range(4):
+            s = padd(s, Phi(3, v, e, K(P(u))))
+        assert pstr(s) == tot[u] and (tot[u], per) == want[u], (u, tot[u], per)
+        print(f'  Example 6.B, phi^(3,1)_q(K_{u}) =', tot[u], ' per vertex:', per)
+    # Remark 6.1: the case a = 2 for every n <= nmax
+    for n in range(3, nmax + 1):
+        Tr = Traces(n)
+        for u in itertools.permutations(range(n)):
+            w = reduced_word(u)
+            want = '1 + q' if len(w) == 1 else ('q' if len(w) == 2 and abs(w[0] - w[1]) == 1 else '0')
+            assert pstr(Tr.phi(tuple([2] + [1] * (n - 2)), K(u))) == want, (u, want)
+    print(f'  Remark 6.1: phi^(2,1^(n-2))_q(K_u) is 1 + q at s_k, q at s_k s_(k+-1), 0 otherwise, n <= {nmax}')
+    # Remark 6.1: how many per-vertex values are not symmetric about l(u)/2
+    for n in (4, 5):
+        if n > nmax:
+            continue
+        e = tuple(range(n)); nz = ns = nu = 0
+        for u in itertools.permutations(range(n)):
+            for a in range(2, n + 1):
+                for v in range(n):
+                    val = Phi(a, v, e, K(u))
+                    if not val:
+                        continue
+                    nz += 1
+                    ns += any(val.get(k, 0) != val.get(L(u) - k, 0) for k in range(L(u) + 1)) or max(val) > L(u)
+                    seq = [val.get(k, 0) for k in range(min(val), max(val) + 1)]
+                    up = True; ok = True
+                    for i in range(1, len(seq)):
+                        if seq[i] > seq[i - 1] and not up:
+                            ok = False
+                        if seq[i] < seq[i - 1]:
+                            up = False
+                    nu += not ok
+        print(f'  Remark 6.1, n = {n}: {nz} non-zero values Phi^(a)_(v,e)(K_u), {ns} not symmetric about l(u)/2, '
+              f'{nu} not unimodal')
+        assert (nz, ns) == {4: (110, 94), 5: (880, 726)}[n] and nu == 0
+    print('== Section 6: consequences (Corollaries 6.3-6.5) ==')
+    for n in range(2, nmax + 1):
+        cnt, ev, chi = check_consequences(n)
+        print(f'  n = {n}: {cnt[0]} products s_mu m_hook, {cnt[1]} chain differences D_k, {cnt[2]} products s_mu p_k: '
+              f'all in N[q] at every K_u')
+        if n == 4:
+            # Example 6.C
+            D = {k: padd({lam: (k - 1) * c for lam, c in chi[tuple([k] + [1] * (4 - k))].items()},
+                         chi[tuple([k - 1] + [1] * (5 - k))], -(5 - k)) for k in (2, 3, 4)}
+            mn = padd(padd(chi[(3, 1)], chi[(2, 2)], -1), chi[(1, 1, 1, 1)], -1)
+            got = {}
+            for u in ('2134', '3214', '3412', '4231'):
+                hooks = [pstr(ev(chi[lam], P(u))) for lam in ((4,), (3, 1), (2, 1, 1), (1, 1, 1, 1))]
+                got[u] = (hooks, [pstr(ev(D[k], P(u))) for k in (4, 3, 2)], pstr(ev(mn, P(u))))
+                print('  Example 6.C', u, 'chi^hook:', hooks, ' D_4, D_3, D_2:', got[u][1], ' s_11 p_2:', got[u][2])
+            assert got == {
+                '2134': (['1 + q', '2 + 2q', '1 + q', '0'], ['1 + q', '2 + 2q', '1 + q'], '1 + q'),
+                '3214': (['1 + 2q + 2q^2 + q^3', '1 + 2q + 2q^2 + q^3', '0', '0'],
+                         ['2 + 4q + 4q^2 + 2q^3', '2 + 4q + 4q^2 + 2q^3', '0'], '1 + 2q + 2q^2 + q^3'),
+                '3412': (['1 + 4q + 6q^2 + 4q^3 + q^4', '2q + 4q^2 + 2q^3', '0', '0'],
+                         ['3 + 10q + 14q^2 + 10q^3 + 3q^4', '4q + 8q^2 + 4q^3', '0'], 'q + 2q^2 + q^3'),
+                '4231': (['1 + 4q + 7q^2 + 7q^3 + 4q^4 + q^5', 'q + 3q^2 + 3q^3 + q^4', '0', '0'],
+                         ['3 + 11q + 18q^2 + 18q^3 + 11q^4 + 3q^5', '2q + 6q^2 + 6q^3 + 2q^4', '0'],
+                         'q + 3q^2 + 3q^3 + q^4')}, got
+    # proof of Theorem 4.7: the explicit description of rho', and that it is a good rotation for v'
+    cnt = 0
+    for m in range(2, nmax + 1):
+        for v in range(m):
+            for rho in good_rotations(m, v):
+                l = rho.index(v)
+                for c in range(m):
+                    if c == l:
+                        assert closure(rho, v, c) is None
+                        continue
+                    rp, vp = closure(rho, v, c)
+                    assert rp in good_rotations(m - 1, vp), (m, v, rho, c)
+                    if l <= v:                                   # identity or down-rotation of [l, v]
+                        want = list(range(m - 1))
+                        if c > l:                                # down-rotation of [l, c-1], v' = c-1
+                            want[l] = c - 1
+                            for x in range(l + 1, c):
+                                want[x] = x - 1
+                            assert (rp, vp) == (tuple(want), c - 1), (m, v, rho, c, rp, vp)
+                        else:                                    # up-rotation of [c, l-1], v' = c
+                            want[l - 1] = c
+                            for x in range(c, l - 1):
+                                want[x] = x + 1
+                            assert (rp, vp) == (tuple(want), c), (m, v, rho, c, rp, vp)
+                    cnt += 1
+    print(f"  proof of Theorem 4.7: rho' is the stated good rotation for v' in {cnt} cases, m <= {nmax}")
+    # Remark 4.8: u has an increasing subsequence of length m - 1 iff u = e or u is a monotone path
+    def lis(u):
+        best = []
+        for i, a in enumerate(u):
+            best.append(1 + max([best[j] for j in range(i) if u[j] < a], default=0))
+        return max(best)
+    for m in range(2, nmax + 1):
+        for u in itertools.permutations(range(m)):
+            assert (lis(u) >= m - 1) == (u == tuple(range(m)) or monotone_path(u) is not None), u
+    print(f'  Remark 4.8: LIS(u) >= m - 1 iff u = e or u is a monotone path, m <= {nmax}')
+    # after Corollary 6.5: the staircase (3,2,1) has exactly two addable dominoes
+    assert sorted(border_strips((3, 2, 1), 2)) == [((3, 2, 1, 1, 1), 1), ((5, 2, 1), 0)]
+    print('  after Corollary 6.5: s_321 p_2 = s_521 - s_32111')
+    print('== Section 7: unimodality ==')
+    check_unimodal_section(nmax)
+    print('all checks passed')
+
+
+if __name__ == '__main__':
+    main()

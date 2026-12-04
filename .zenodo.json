@@ -1,0 +1,8 @@
+{
+  "title": "Code for \"A proof of Haiman's conjecture for hook shapes\"",
+  "upload_type": "software",
+  "description": "Scripts that reproduce every computational claim of the paper \"A proof of Haiman's conjecture for hook shapes\" by Keith McNulty: the examples and figures, the checks of Sections 3-5, and the Section 7 computation of the decomposition of Lusztig varieties behind the hook formula (Example 7.B, Remark 7.22).",
+  "creators": [{"name": "McNulty, Keith"}],
+  "license": "MIT",
+  "keywords": ["Kazhdan-Lusztig polynomials", "Hecke algebra", "immanants", "Haiman's conjecture", "hook shapes"]
+}
