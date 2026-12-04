@@ -14,6 +14,7 @@ Mathematics (notation of the paper).
     Lemma 4.2 (recursion through iota and the closure lemma of [McN I, Lemma 4.5]), Lemma 4.3 (q = 1),
     Lemma 4.5 (N_1: T_s + 1 has rank one), Theorem 4.7 (positivity on K_u, u != e).
   * Section 7 (unimodality): the sets G_{R,m} of Definition 7.3, the elements b_c and w_c of Section 7.6 with
+    Lemma 7.4(1) and the count of G_{R,m} (all R, m <= 6; R <= 5, m <= 10 on the words with the first property),
     Lemmas 7.16 and 7.18 (R <= 5, m <= 10), Figure 1, Examples 7.A and 7.B.  The factors beta_c and sigma_c(w) of
     Example 7.B are computed by hook_formula_check.py (they need the decomposition of Theorem 7.13; see Remark 7.22);
     this script checks their centres and that the terms add up to the independently computed hook values.
@@ -690,6 +691,28 @@ def check_unimodal_section(nmax):
     assert [show(c) for c in itertools.permutations(range(2)) if in_G(c, 1)] == ['21']
     assert all([c for c in itertools.permutations(range(m)) if in_G(c, 1)] == [tuple(range(1, m)) + (0,)] for m in range(1, 7))
     print('  Definition 7.3, Lemma 7.4(1): G_{R,m} has R! binom(m-1,R-1) elements, numbered by layers, m <= 6')
+    # 7 <= m <= 10, R <= 5: generate the words with the first property of Definition 7.3 directly (choose the positions
+    # of the letters < R and their order; the letters >= R fill the other positions increasingly), test Lemma 7.4(1)
+    # on each, and count G_{R,m} among them (G_{R,m} is contained in this set by definition).
+    ncheck = 0
+    for m in range(7, 11):
+        for R in range(1, 6):
+            size = 0
+            for pos in itertools.combinations(range(m), R):
+                for small in itertools.permutations(range(R)):
+                    c, it_big, it_small = [], iter(range(R, m)), iter(small)
+                    for x in range(m):
+                        c.append(next(it_small) if x in pos else next(it_big))
+                    c = tuple(c)
+                    g = in_G(c, R)
+                    assert g == all(c.index(i) < i for i in range(R, m)), (c, R)
+                    if g:
+                        size += 1
+                        sigma, beads = chain_data(c, R)
+                        assert layer_element(sigma, tuple(len(ch) for ch in beads)) == c, (c, R)
+                    ncheck += 1
+            assert size == factorial(R) * comb(m - 1, R - 1), (R, m, size)
+    print(f'  Lemma 7.4(1) and the count of G_(R,m) on {ncheck} words with the first property, 7 <= m <= 10, R <= 5')
     # Lemmas 7.16 and 7.18
     cnt = 0
     for R in range(1, 6):
