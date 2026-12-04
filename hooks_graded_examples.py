@@ -11,8 +11,8 @@ Mathematics (notation of the paper).
     (Section 3).  Theorem 3.1: iota(K_u)_{c,v} = sum_{u'} m^{(v,c)}_{u',u}(q) K_{u'} with m in N[q].
   * N_k = H_n (x)_{H(S_{n-k})} eps with basis b_x, x an injective sequence of length k, and b'_x = (-1)^{l(d_x)} b_x.
     Definition 4.1:  Phi^(b)_{v,rho}(h) = sgn(rho) (-1)^{b-1} sum_c <b'_c, h b'_{(v, rho c_1, .., rho c_{b-2})}>.
-    Lemma 4.2 (recursion through iota and the closure lemma of [McN I, Lemma 4.5]), Lemma 4.3 (q = 1),
-    Lemma 4.5 (N_1: T_s + 1 has rank one), Theorem 4.7 (positivity on K_u, u != e).
+    Lemma 4.2 (recursion through iota), Lemma 4.3 (q = 1),
+    Lemma 4.5 (N_1: T_s + 1 has rank one), Lemma 4.6 (good rotations), Theorem 4.8 (positivity on K_u, u != e).
   * Section 7 (unimodality): the sets G_{R,m} of Definition 7.3, the elements b_c and w_c of Section 7.6 with
     Lemma 7.4(1) and the count of G_{R,m} (all R, m <= 6; R <= 5, m <= 10 on the words with the first property),
     Lemmas 7.16 and 7.18 (R <= 5, m <= 10), Figure 1, Examples 7.A and 7.B.  The factors beta_c and sigma_c(w) of
@@ -226,7 +226,7 @@ def compose(a, b):
 
 
 def closure(rho, v, c):
-    """(rho', v') of [McN I, Lemma 4.5], or None if c is the anchor."""
+    """(rho', v') of (12) (Lemma 4.6), or None if c is the anchor."""
     m = len(rho); t = rho[c]
     if t == v:
         return None
@@ -747,7 +747,7 @@ def check_unimodal_section(nmax):
                 assert in_N(chi), (u, mu)
                 if chi:
                     assert len(mu) <= lis_len(u), (u, mu)
-    print(f'  Proposition 7.19: the Schur functions in Ch_w have at most lis(w) parts, n <= {min(nmax, 5)}')
+    print(f'  Lemma 2.3 (as used in Proposition 7.19): the Schur functions in Ch_w have at most lis(w) parts, n <= {min(nmax, 5)}')
     # Example 7.A: n = 3, a = 2; one term beta_c * 1 for each w
     T3 = Traces(3)
     terms3 = {'123': {}, '132': {0: 1, 1: 1}, '213': {0: 1, 1: 1}, '231': {1: 1}, '312': {1: 1}, '321': {}}
@@ -884,7 +884,7 @@ def main():
                             val = Phi(b, v, rho, K(x))
                             assert in_N(val), (n, b, v, rho, x, val)
                             pos += 1
-        print(f'  n = {n}: Lemma 4.3 (q = 1) on {cnt} cases; Theorem 4.7 (N[q] on K_u, u != e) on {pos} cases')
+        print(f'  n = {n}: Lemma 4.3 (q = 1) on {cnt} cases; Theorem 4.8 (N[q] on K_u, u != e) on {pos} cases')
     for n in range(2, nmax + 1):
         print(f'  n = {n}: Lemma 4.5: {check_bottom(n)} monotone paths act on N_1 by the rank-one formula, '
               f'every other u != e acts by 0')
@@ -1017,7 +1017,7 @@ def main():
                 '4231': (['1 + 4q + 7q^2 + 7q^3 + 4q^4 + q^5', 'q + 3q^2 + 3q^3 + q^4', '0', '0'],
                          ['3 + 11q + 18q^2 + 18q^3 + 11q^4 + 3q^5', '2q + 6q^2 + 6q^3 + 2q^4', '0'],
                          'q + 3q^2 + 3q^3 + q^4')}, got
-    # proof of Theorem 4.7: the explicit description of rho', and that it is a good rotation for v'
+    # Lemma 4.6: the explicit description of rho', and that it is a good rotation for v'
     cnt = 0
     for m in range(2, nmax + 1):
         for v in range(m):
@@ -1042,8 +1042,8 @@ def main():
                                 want[x] = x + 1
                             assert (rp, vp) == (tuple(want), c), (m, v, rho, c, rp, vp)
                     cnt += 1
-    print(f"  proof of Theorem 4.7: rho' is the stated good rotation for v' in {cnt} cases, m <= {nmax}")
-    # Remark 4.8: u has an increasing subsequence of length m - 1 iff u = e or u is a monotone path
+    print(f"  Lemma 4.6: rho' is the stated good rotation for v' in {cnt} cases, m <= {nmax}")
+    # proof of Lemma 4.5(2): u has an increasing subsequence of length m - 1 iff u = e or u is a monotone path
     def lis(u):
         best = []
         for i, a in enumerate(u):
@@ -1052,7 +1052,7 @@ def main():
     for m in range(2, nmax + 1):
         for u in itertools.permutations(range(m)):
             assert (lis(u) >= m - 1) == (u == tuple(range(m)) or monotone_path(u) is not None), u
-    print(f'  Remark 4.8: LIS(u) >= m - 1 iff u = e or u is a monotone path, m <= {nmax}')
+    print(f'  proof of Lemma 4.5(2): LIS(u) >= m - 1 iff u = e or u is a monotone path, m <= {nmax}')
     # after Corollary 6.5: the staircase (3,2,1) has exactly two addable dominoes
     assert sorted(border_strips((3, 2, 1), 2)) == [((3, 2, 1, 1, 1), 1), ((5, 2, 1), 0)]
     print('  after Corollary 6.5: s_321 p_2 = s_521 - s_32111')
