@@ -18,6 +18,9 @@ Mathematics (notation of the paper).
     Lemmas 7.16 and 7.18 (R <= 5, m <= 10), Figure 1, Examples 7.A and 7.B.  The factors beta_c and sigma_c(w) of
     Example 7.B are computed by hook_formula_check.py (they need the decomposition of Theorem 7.13; see Remark 7.22);
     this script checks their centres and that the terms add up to the independently computed hook values.
+  * Section 8: Lemmas 8.4 (relative traces, every vertex), 8.5 (base values) and Theorem 8.1(2) on every T_x;
+    Theorem 8.1(1) and Corollary 8.2 at every K_w against M_{c_a}(w) from hook_chain/pieces_char_k.py 1 n; Corollary 8.8;
+    the formula of Remark 8.10 against hook_chain/pieces_char_k.py 2 n (n <= 5).
   * Section 5: theta_k(h) = tr_{N_k}(h C_k); sum_k theta_k = n eps (Lemma 5.2); theta_k is the trace with characteristic
     (-1)^{k-1} p_k e_{n-k}; sum_v Phi^(a)_{v,e} = phi^{(a,1^{n-a})}_q.  The monomial traces phi^lambda_q(T_x) used for
     comparison come from the Geck-Pfeiffer class polynomials of monimm.kl_graded (the engine of [McN II]), which is
@@ -731,6 +734,14 @@ def check_unimodal_section(nmax):
     c = layer_element((1, 0), (2, 1)); b, w = block_elements((1, 0), (2, 1))
     assert (show(c), show(b), show(w)) == ('34512', '43152', '53142') and lis_len(w) == 2
     print('  Figure 1: c = 34512, b_c = 43152, w_c = 53142')
+    # the worked example with R = 3 after Proposition 7.15
+    L1 = lambda u: sum(1 for i in range(len(u)) for j in range(i) if u[j] > u[i])
+    c = layer_element((1, 2, 0), (2, 1, 2)); b, w = block_elements((1, 2, 0), (2, 1, 2))
+    assert (show(c), show(b), show(w)) == ('45673821', '54736281', '64835271')
+    assert (L1(c), L1(b), L1(w)) == (17, 17, 19) and (lis_len(c), lis_len(w)) == (5, 3)
+    step = list(b); i, j = step.index(4), step.index(5); step[i], step[j] = 5, 4      # exchange the values 5 and 6
+    assert show(step) == '64735281'
+    print('  Example with R = 3: c = 45673821, b_c = 54736281, w_c = 64835271, lengths 17, 17, 19, lis(w_c) = 3')
     # Haiman's theorem as used in Proposition 7.19: s_mu occurs in Ch_w only if mu has at most lis(w) parts
     for n in range(2, min(nmax, 5) + 1):
         TR = Traces(n)
@@ -780,6 +791,112 @@ def check_unimodal_section(nmax):
                 val = {e: v for e, v in TR.phi((a,) + (1,) * (n - a), Ku).items() if v}
                 assert sym_unimodal(val, L(u)), (u, a, val)
     print(f'  Theorem 1.2: every hook value is in N[q], symmetric and unimodal about q^(l(w)/2), n <= {min(nmax, 6)}')
+
+
+def check_section8(nmax):
+    """Section 8: Lemma 8.4 (every vertex), Lemma 8.5 and Theorem 8.1 on the whole T basis, Theorem 8.1(1) against the
+    multiplicities M_{c_a}(w) computed through the chain (hook_chain/pieces_char_k.py 1 n), with Corollaries 8.2 and 8.8,
+    and the formula of Remark 8.10 against the multiplicities of depth two (pieces_char_k.py 2 n)."""
+    import pickle, subprocess, tempfile
+    def inv_elt(A):
+        out = {}
+        for w, p_ in A.items():
+            wi = [0] * len(w)
+            for i, x in enumerate(w):
+                wi[x] = i
+            out[tuple(wi)] = p_
+        return out
+    left_s = lambda i, A: inv_elt(times_s(inv_elt(A), i))
+    ph = lambda a, v, A: Phi(a, v, tuple(range(len(next(iter(A))))), A)
+    conj0 = lambda x: tuple(len(x) - 1 - x[len(x) - 1 - i] for i in range(len(x)))
+    def symuni(p_, c2):
+        if not p_:
+            return True
+        lo, hi = min(p_), max(p_)
+        c = [p_.get(k, 0) for k in range(lo, hi + 1)]
+        return lo + hi == c2 and c == c[::-1] and all(c[i] <= c[i + 1] for i in range((len(c) - 1) // 2))
+    here = os.path.dirname(os.path.abspath(__file__))
+    for n in range(2, min(nmax, 5) + 1):
+        perms = list(itertools.permutations(range(n)))
+        for a in range(1, n + 1):
+            for x in perms:
+                Tx = T(x)
+                for i in range(n - 1):
+                    l, r = left_s(i, Tx), times_s(Tx, i)
+                    for v in range(n):           # every vertex: T_s with s = s_i, v not in {i, i+1}
+                        if v not in (i, i + 1):
+                            assert ph(a, v, l) == ph(a, v, r), ('Lemma 8.4', n, a, x, i, v)
+                assert ph(a, n - 1, Tx) == pmul({a - 1: 1}, ph(a, 0, T(conj0(x)))), ('Theorem 8.1(2)', n, a, x)
+        for m in range(1, n + 1):
+            c = tuple(list(range(1, m)) + [0])
+            for d in itertools.permutations(range(n - m)):
+                x1 = c + tuple(m + y for y in d)
+                for a in range(1, n + 1):
+                    want = {0: (-1) ** (m - a) * sgn(d)} if m >= a else {}
+                    assert ph(a, 0, T(x1)) == want, ('Lemma 8.5, v = 1', x1, a)
+                    assert ph(a, n - 1, T(conj0(x1))) == pmul({a - 1: 1}, want), ('Lemma 8.5, v = n', x1, a)
+        msg = f'  n = {n}: Lemma 8.4 (every vertex), Lemma 8.5 and Theorem 8.1(2) on every T_x'
+        if n >= 3:
+            with tempfile.TemporaryDirectory() as tmp:
+                out = os.path.join(tmp, 'p1.pkl')
+                subprocess.run([sys.executable, 'pieces_char_k.py', '1', str(n), out], cwd=os.path.join(here, 'hook_chain'),
+                               check=True, stdout=subprocess.DEVNULL)
+                H = pickle.load(open(out, 'rb'))['h']
+            def sign_mult(w, a):
+                word = ''.join(str(x + 1) for x in w)
+                key = next((k for k in H[word] if int(k.split(':')[0]) == a), None)
+                res = {}
+                for deg, cf in (H[word][key].items() if key else []):
+                    cc = int(cf.get(tuple([1] * (n - a)), '0'))
+                    if cc:
+                        res[deg] = cc
+                return res
+            for w in perms:
+                Kw = K(w)
+                for a in range(1, n + 1):
+                    f1, fn = ph(a, 0, Kw), ph(a, n - 1, Kw)
+                    assert f1 == sign_mult(w, a), ('Theorem 8.1(1)', w, a, f1)
+                    assert fn == pmul({a - 1: 1}, sign_mult(conj0(w), a)), ('Theorem 8.1(2) at K_w', w, a)
+                    assert symuni(f1, L(w) - a + 1) and symuni(fn, L(w) + a - 1), ('Corollary 8.2', w, a)
+            msg += '; Theorem 8.1(1) and Corollary 8.2 at every K_w against the multiplicities M_{c_a}(w)'
+            # Corollary 8.8: phi - [a]_q Phi_1 and phi - [a]_{1/q} Phi_n are in N[q], symmetric unimodal about l(w)/2
+            ident = tuple(range(n))
+            for w in perms:
+                Kw = K(w)
+                for a in range(2, n + 1):
+                    vals = [ph(a, v, Kw) for v in range(n)]
+                    tot = {}
+                    for f in vals:
+                        tot = padd(tot, f)
+                    qa = {k: 1 for k in range(a)}
+                    d1 = padd(tot, pmul(qa, vals[0]), -1)
+                    dn = padd(tot, pmul({k - (a - 1): 1 for k in range(a)}, vals[n - 1]), -1)
+                    for dd in (d1, dn):
+                        dd = {k: c for k, c in dd.items() if c}
+                        assert all(c > 0 for c in dd.values()) and symuni(dd, L(w)), ('Corollary 8.8', w, a, dd)
+            # Remark 8.10: Phi^(2)_2 through the multiplicities of the direct image to the flags (F_1 < F_2)
+            with tempfile.TemporaryDirectory() as tmp:
+                out = os.path.join(tmp, 'p2.pkl')
+                subprocess.run([sys.executable, 'pieces_char_k.py', '2', str(n), out], cwd=os.path.join(here, 'hook_chain'),
+                               check=True, stdout=subprocess.DEVNULL)
+                H2 = pickle.load(open(out, 'rb'))['h']
+            def sign2(w, key, j, shift):
+                res = {}
+                for deg, cf in H2[''.join(str(x + 1) for x in w)].get(key, {}).items():
+                    cc = int(cf.get(tuple([1] * j), '0'))
+                    if cc:
+                        res[deg + shift] = cc
+                return res
+            for w in perms:
+                rhs = sign2(w, '2:21', n - 2, 1)
+                for key, sh_ in (('3:132', 0), ('3:231', 1), ('3:312', 1)):
+                    rhs = padd(rhs, sign2(w, key, n - 3, sh_))
+                assert ph(2, 1, K(w)) == {k: c for k, c in rhs.items() if c}, ('Remark 8.10', w)
+            msg += '; Corollary 8.8; the formula of Remark 8.10 for Phi^(2)_2'
+        print(msg)
+    P_ = lambda s_: tuple(int(a) - 1 for a in s_)
+    assert ph(2, 0, K(P_('213'))) == {0: 1} and ph(2, 2, K(P_('132'))) == {1: 1}
+    print('  after Corollary 8.2: Phi^(2)_1(K_213) = 1, Phi^(2)_3(K_132) = q')
 
 
 def main():
@@ -1058,6 +1175,8 @@ def main():
     print('  after Corollary 6.5: s_321 p_2 = s_521 - s_32111')
     print('== Section 7: unimodality ==')
     check_unimodal_section(nmax)
+    print('== Section 8: the end vertices ==')
+    check_section8(nmax)
     print('all checks passed')
 
 

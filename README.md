@@ -14,7 +14,7 @@ Run both from this directory.
 
 | Script | What it reproduces | Time |
 |---|---|---|
-| `python hooks_graded_examples.py` | Every number printed in the paper except the factors beta_c, varsigma_c(w) of Examples 7.A and 7.B (whose sums it checks), and every statement of Sections 3-5 checked exactly for n <= 5, plus the combinatorial lemmas of Section 7 (R <= 5, m <= 10); the docstring lists the checks. | ~1 min |
+| `python hooks_graded_examples.py` | Every number printed in the paper except the factors beta_c, varsigma_c(w) of Examples 7.A and 7.B (whose sums it checks), and every statement of Sections 3-5 checked exactly for n <= 5, plus the combinatorial lemmas of Section 7 (R <= 5, m <= 10) and the statements of Section 8 for n <= 5 (Lemmas 8.4 and 8.5, Theorem 8.1, Corollaries 8.2 and 8.8, the formula of Remark 8.10); the docstring lists the checks. | ~1 min |
 | `python hooks_graded_examples.py --nmax 6` | The same with n <= 6, as stated in the paper (Remark 6.2). | ~20 min |
 | `python hook_formula_check.py` | Remark 7.22: the decomposition of Theorem 7.13 computed by the recursion of Proposition 7.7; the factors beta_c and varsigma_c(w) of Examples 7.A and 7.B; the hook formula (16) and Proposition 7.19 for every w with 3 <= n <= 7 and b <= 2, and n <= 6 and b = 3; the 27,433 non-zero terms (n = 7 with b <= 2, n = 6 with b <= 3), each in N[q], symmetric about q^{l(w)/2} and unimodal. | ~10 min (`--nmax 6`: ~1 min) |
 
@@ -23,7 +23,8 @@ error naming the statement.
 
 ## Layout
 
-- `hooks_graded_examples.py`: checks of Sections 3-7 (see its docstring for the full list).
+- `hooks_graded_examples.py`: checks of Sections 3-8 (see its docstring for the full list). For Section 8 it runs
+  `hook_chain/pieces_char_k.py` to compute the multiplicities of Theorem 7.13 that the checks compare against.
 - `hook_formula_check.py`: driver for the Section 7 computation; runs the scripts in `hook_chain/` in order and asserts
   their output.
 - `hook_chain/`: stalk traces on the strata (`dl_recursion*.py`), the multiplicities of Theorem 7.13
