@@ -21,12 +21,19 @@ Mathematics (notation of the paper).
   * Section 8: Lemmas 8.4 (relative traces, every vertex), 8.5 (base values) and Theorem 8.1(2) on every T_x;
     Theorem 8.1(1) and Corollary 8.2 at every K_w against M_{c_a}(w) from hook_chain/pieces_char_k.py 1 n; Corollary 8.8;
     the formula of Remark 8.10 against hook_chain/pieces_char_k.py 2 n (n <= 5).
+    Remark 8.10 in general (check_interior): for every interior vertex 1 < v < n, every a and every w in S_n, n <= 5,
+        Phi^(a)_v(K_w) = sum_{m >= a} sum_{c in G_{v,m}} alpha^(a)_{v,c}(q) <M_c(w), e_{n-m}>,
+    with the coefficients alpha in N[q] stored in interior_vertex_coefficients.json; they depend on (v, a, c) only, not
+    on n or w.  The identity is asserted exactly (integer polynomials) against hook_chain/pieces_char_k.py v n.  The
+    stored coefficients were found by --find-interior (a linear programme in floating point, whose rounded solution is
+    then verified exactly before it is written); the check itself uses no floating point.
   * Section 5: theta_k(h) = tr_{N_k}(h C_k); sum_k theta_k = n eps (Lemma 5.2); theta_k is the trace with characteristic
     (-1)^{k-1} p_k e_{n-k}; sum_v Phi^(a)_{v,e} = phi^{(a,1^{n-a})}_q.  The monomial traces phi^lambda_q(T_x) used for
     comparison come from the Geck-Pfeiffer class polynomials of monimm.kl_graded (the engine of [McN II]), which is
     independent of everything in the paper.
 
-Usage:  python hooks_graded_examples.py [--nmax 5]        (25 s at nmax = 5, 20 min at nmax = 6)
+Usage:  python hooks_graded_examples.py [--nmax 5]
+        python hooks_graded_examples.py --find-interior    (recomputes interior_vertex_coefficients.json, see below)
 """
 import functools
 import argparse, itertools, os, sys
@@ -729,6 +736,7 @@ def check_unimodal_section(nmax):
                     assert (sb, tuple(len(x) for x in bb)) == (sigma, k) and L(b) == L(c), (sigma, k, b, c)
                     assert lis_len(w) <= R, (sigma, k, w)
                     cnt += 1
+    assert cnt == 36100, cnt                 # the number printed in Remark 7.22
     print(f'  Lemmas 7.16, 7.18: l(b_c) = l(c), the steps from b_c to w_c, lis(w_c) <= R for {cnt} elements c, R <= 5, m <= 10')
     # Figure 1
     c = layer_element((1, 0), (2, 1)); b, w = block_elements((1, 0), (2, 1))
@@ -899,10 +907,157 @@ def check_section8(nmax):
     print('  after Corollary 8.2: Phi^(2)_1(K_213) = 1, Phi^(2)_3(K_132) = q')
 
 
+def _interior_data(n, v, here):
+    """{w: {support 'm:c': {degree: <M_c(w), e_{n-m}>}}} at depth R = v (c in G_{v,m}), from pieces_char_k.py v n.
+    <M, e_k> is the coefficient of h_{(1^k)} in the h-expansion of M."""
+    import pickle, subprocess, tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        out = os.path.join(tmp, 'p.pkl')
+        subprocess.run([sys.executable, 'pieces_char_k.py', str(v), str(n), out], cwd=os.path.join(here, 'hook_chain'),
+                       check=True, stdout=subprocess.DEVNULL)
+        H = pickle.load(open(out, 'rb'))['h']
+    res = {}
+    for w in itertools.permutations(range(n)):
+        d = res[w] = {}
+        for key, byd in H[''.join(str(x + 1) for x in w)].items():
+            m = int(key.split(':')[0])
+            for deg, cf in byd.items():
+                cc = int(cf.get(tuple([1] * (n - m)), '0'))
+                if cc:
+                    d.setdefault(key, {})[deg] = cc
+    return res
+
+
+def _interior_system(v, a, data, nmax, smax=13):
+    """The linear system of Remark 8.10 for one (v, a): unknowns = coefficient of q^s, 0 <= s < smax, of alpha^(a)_{v,c}
+    for each support c ('m:c') that occurs; one equation for each n = max(v + 1, a), .., nmax, each w in S_n and each
+    degree.  Returns (feats, eqs): feats = {(support, s): column}, eqs = list of ({column: integer}, right side)."""
+    feats, eqs = {}, []
+    for n in range(max(v + 1, a), nmax + 1):
+        e = tuple(range(n))
+        for w, d in data[n].items():
+            tgt = Phi(a, v - 1, e, K(w))
+            eq = {}
+            for key, byd in d.items():
+                for deg, cc in byd.items():
+                    for s_ in range(smax):
+                        j = feats.setdefault((key, s_), len(feats))
+                        eq.setdefault(deg + s_, {})[j] = eq.get(deg + s_, {}).get(j, 0) + cc
+            for dg in set(eq) | set(tgt):
+                eqs.append((eq.get(dg, {}), tgt.get(dg, 0)))
+    return feats, eqs
+
+
+def _rank_mod_p(eqs, ncols, p=2147483629):
+    """Rank of the coefficient matrix modulo the prime p (exact integer arithmetic in int64; p < 2^31, so products fit).
+    The rank over Q is at least the rank modulo p, so rank mod p = ncols proves that the solution is unique."""
+    import numpy as np
+    A = np.zeros((len(eqs), ncols), dtype=np.int64)
+    for i, (e_, _) in enumerate(eqs):
+        for j, cc in e_.items():
+            A[i, j] = cc % p
+    A = A[np.any(A != 0, axis=1)]
+    rank = 0
+    for col in range(ncols):
+        nzr = np.nonzero(A[rank:, col])[0]
+        if len(nzr) == 0:
+            continue
+        piv = rank + nzr[0]
+        if piv != rank:
+            A[[rank, piv]] = A[[piv, rank]]
+        A[rank] = A[rank] * pow(int(A[rank, col]), p - 2, p) % p
+        below = np.nonzero(A[rank + 1:, col])[0] + rank + 1
+        if len(below):
+            A[below] = (A[below] - A[below, col][:, None] * A[rank][None, :]) % p
+        rank += 1
+        if rank == len(A):
+            break
+    return rank
+
+
+def find_interior(path, nmax=5):
+    """Find the coefficients alpha^(a)_{v,c}(q) of Remark 8.10, one system for each (v, a) with the equations of all
+    n = v + 1, .., nmax together, so that the coefficients do not depend on n.  A linear programme (non-negative
+    solution of least sum) gives a candidate, which is rounded and verified exactly; nothing is written unless every
+    case verifies.  (By check_interior the solution is in fact unique.)"""
+    import json
+    import numpy as np
+    from scipy.optimize import linprog
+    here = os.path.dirname(os.path.abspath(__file__))
+    table = {}
+    for v in range(2, nmax):
+        data = {n: _interior_data(n, v, here) for n in range(v + 1, nmax + 1)}
+        for a in range(1, nmax + 1):
+            feats, eqs = _interior_system(v, a, data, nmax)
+            A = np.zeros((len(eqs), len(feats))); y = np.zeros(len(eqs))
+            for i, (e_, r_) in enumerate(eqs):
+                y[i] = r_
+                for j, cc in e_.items():
+                    A[i, j] = cc
+            r = linprog(np.ones(len(feats)), A_eq=A, b_eq=y, bounds=(0, None), method='highs')
+            assert r.status == 0, ('no non-negative solution', v, a)
+            x = [int(round(t)) for t in r.x]
+            sol = {}
+            for (key, s_), j in feats.items():
+                if x[j]:
+                    sol.setdefault(key, {})[str(s_)] = x[j]
+            for e_, r_ in eqs:                                   # exact verification of the rounded solution
+                assert sum(cc * x[j] for j, cc in e_.items()) == r_, ('rounded solution fails', v, a)
+            table.setdefault(str(v), {})[str(a)] = {k: sol[k] for k in sorted(sol)}
+            print(f'  v = {v}, a = {a}: {len(sol)} supports with a non-zero coefficient')
+    json.dump(table, open(path, 'w'), indent=0, sort_keys=True)
+    print('written', path)
+
+
+def check_interior(nmax):
+    """Remark 8.10: the identity of the module docstring for every 1 < v < n <= 5, 1 <= a <= n and w in S_n, exactly,
+    with the stored coefficients; they are non-negative and vanish unless m >= a; and they are the only solution of
+    the linear system (coefficients of q^s, s < 13; full column rank modulo a prime).  Prints the case a = v = 2."""
+    import json
+    here = os.path.dirname(os.path.abspath(__file__))
+    table = json.load(open(os.path.join(here, 'interior_vertex_coefficients.json')))
+    for v_, ta in table.items():
+        for a_, sol in ta.items():
+            for key, pol in sol.items():
+                assert all(c > 0 for c in pol.values()) and int(key.split(':')[0]) >= int(a_), (v_, a_, key)
+        assert ta['1'] == {f"{v_}:{''.join(str(i + 1) for i in range(int(v_)))}": {'0': 1}}, (v_, ta['1'])
+    assert table['2']['2'] == {'2:21': {'1': 1}, '3:132': {'0': 1}, '3:231': {'1': 1}, '3:312': {'1': 1}}
+    assert table['3']['4']['5:34251'] == {'3': 2, '4': 1}            # a coefficient that is not palindromic
+    top = min(nmax, 5)
+    cases = {n: 0 for n in range(3, top + 1)}
+    for v in range(2, top):
+        data = {n: _interior_data(n, v, here) for n in range(v + 1, top + 1)}
+        for a in range(1, top + 1):
+            sol = table[str(v)][str(a)]
+            feats, eqs = _interior_system(v, a, data, top)
+            x = {j: sol.get(key, {}).get(str(s_), 0) for (key, s_), j in feats.items()}
+            assert set(sol) <= {key for key, _ in feats}, (v, a)
+            for e_, r_ in eqs:
+                assert sum(cc * x[j] for j, cc in e_.items()) == r_, ('Remark 8.10', v, a)
+            if top == 5:
+                assert _rank_mod_p(eqs, len(feats)) == len(feats), ('Remark 8.10, uniqueness', v, a)
+            for n in range(max(v + 1, a), top + 1):
+                cases[n] += len(data[n])
+    for n in range(3, top + 1):
+        print(f'  n = {n}: Remark 8.10 at every interior vertex: Phi^(a)_v(K_w) = sum_c alpha^(a)_(v,c) <M_c(w), e_(n-m)> '
+              f'in {cases[n]} cases (v, a, w)')
+    cnt = {v_: sum(len(sol) for sol in ta.values()) for v_, ta in table.items()}
+    assert cnt == {'2': 32, '3': 105, '4': 204}, cnt
+    print(f'  Remark 8.10: non-zero coefficients alpha^(a)_(v,c) by v: {cnt}, all in N[q], zero unless m >= a'
+          + ('; the linear system has a unique solution for every (v, a)' if top == 5 else ''))
+
+
 def main():
+    sys.stdout.reconfigure(line_buffering=True)        # progress lines appear as they are printed, also in a log file
     ap = argparse.ArgumentParser()
     ap.add_argument('--nmax', type=int, default=5)
-    nmax = ap.parse_args().nmax
+    ap.add_argument('--find-interior', action='store_true',
+                    help='recompute interior_vertex_coefficients.json (Remark 8.10) and exit')
+    args = ap.parse_args()
+    if args.find_interior:
+        find_interior(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'interior_vertex_coefficients.json'))
+        return
+    nmax = args.nmax
     P = lambda s: tuple(int(a) - 1 for a in s)
 
     print('== Section 3: graded Billey-Braden (Theorem 3.1) ==')
@@ -1087,9 +1242,7 @@ def main():
             assert pstr(Tr.phi(tuple([2] + [1] * (n - 2)), K(u))) == want, (u, want)
     print(f'  Remark 6.1: phi^(2,1^(n-2))_q(K_u) is 1 + q at s_k, q at s_k s_(k+-1), 0 otherwise, n <= {nmax}')
     # Remark 6.1: how many per-vertex values are not symmetric about l(u)/2
-    for n in (4, 5):
-        if n > nmax:
-            continue
+    for n in (4, 5, 6):                      # n = 6 is included for every nmax: these counts are printed in the paper
         e = tuple(range(n)); nz = ns = nu = 0
         for u in itertools.permutations(range(n)):
             for a in range(2, n + 1):
@@ -1109,7 +1262,7 @@ def main():
                     nu += not ok
         print(f'  Remark 6.1, n = {n}: {nz} non-zero values Phi^(a)_(v,e)(K_u), {ns} not symmetric about l(u)/2, '
               f'{nu} not unimodal')
-        assert (nz, ns) == {4: (110, 94), 5: (880, 726)}[n] and nu == 0
+        assert (nz, ns) == {4: (110, 94), 5: (880, 726), 6: (7910, 7466)}[n] and nu == 0
     print('== Section 6: consequences (Corollaries 6.3-6.5) ==')
     for n in range(2, nmax + 1):
         cnt, ev, chi = check_consequences(n)
@@ -1177,6 +1330,7 @@ def main():
     check_unimodal_section(nmax)
     print('== Section 8: the end vertices ==')
     check_section8(nmax)
+    check_interior(nmax)
     print('all checks passed')
 
 

@@ -20,8 +20,7 @@ and n = 6 with b <= 3; see TERM_COUNT below for exactly what is counted), and th
 (n = 4, a = 3) factor by factor.
 
 Usage (from this directory):   python hook_formula_check.py [--nmax 7] [--keep DIR]
-Run times (4 cores): n <= 6 under 2 minutes; n <= 7 about 10 minutes (dominated by pieces_char_k.py at n = 7).
-The default --nmax 7 reproduces Remark 7.22; --nmax 6 is a quick check (it asserts Example 7.B and the n <= 6 counts).
+The default --nmax 7 reproduces Remark 7.22; --nmax 6 is a smaller check (it asserts Example 7.B and the n <= 6 counts).
 """
 import argparse, json, os, re, subprocess, sys, tempfile
 
