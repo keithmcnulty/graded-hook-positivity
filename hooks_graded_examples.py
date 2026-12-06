@@ -27,6 +27,12 @@ Mathematics (notation of the paper).
     on n or w.  The identity is asserted exactly (integer polynomials) against hook_chain/pieces_char_k.py v n.  The
     stored coefficients were found by --find-interior (a linear programme in floating point, whose rounded solution is
     then verified exactly before it is written); the check itself uses no floating point.
+    Section 8.3, second part: Lemma 8.12 (the maps pr and partial, the two bar identities, lambda_n = lambda_{n-1} partial)
+    on every T_x, n <= 5; Theorem 8.13 at every w outside S_{n-1} (positivity and degree bound of the e_{u,w}, the formula
+    for partial(K_w)); Corollary 8.14 and its recursion at every K_w, n <= 5; Example 8.B.
+    Section 8.4: Proposition 8.15 on every T_x and at every K_w, n <= 5; Proposition 8.16(1) on every T_x for n <= 4,
+    (2) and the second formula of (22) on every T_x for n <= 5, and (3), (4) at every K_w, n <= 5, against M_{c_a}(w)
+    from hook_chain/pieces_char_k.py 1 n.
   * Section 5: theta_k(h) = tr_{N_k}(h C_k); sum_k theta_k = n eps (Lemma 5.2); theta_k is the trace with characteristic
     (-1)^{k-1} p_k e_{n-k}; sum_v Phi^(a)_{v,e} = phi^{(a,1^{n-a})}_q.  The monomial traces phi^lambda_q(T_x) used for
     comparison come from the Geck-Pfeiffer class polynomials of monimm.kl_graded (the engine of [McN II]), which is
@@ -1047,6 +1053,360 @@ def check_interior(nmax):
           + ('; the linear system has a unique solution for every (v, a)' if top == 5 else ''))
 
 
+def check_onerow(nmax):
+    """Proposition 8.11 (one row, a = n) on the whole T basis, n <= min(nmax, 5): part (1),
+    Phi^(n)_{v+1}(T_{s_v} h) = q Phi^(n)_v(h T_{s_v}); part (2), Phi^(n)_v = q^(v-1) Phi^(n)_1 and
+    [n]_q Phi^(n)_1 = phi^(n)_q (against the class polynomials).  Example 8.A: Phi^(n)_v(K_{w_0}) = q^(v-1) [n-1]_q!
+    for n <= nmax, and the values at 34152 and after Corollary 8.8."""
+    P = lambda s: tuple(int(a) - 1 for a in s)
+
+    def inverse(x):
+        r = [0] * len(x)
+        for i, a in enumerate(x):
+            r[a] = i
+        return tuple(r)
+
+    star = lambda A: {inverse(x): p for x, p in A.items()}          # the anti-involution T_x -> T_{x^-1}
+
+    def qfact(r):
+        p = {0: 1}
+        for j in range(1, r + 1):
+            p = pmul(p, {k: 1 for k in range(j)})
+        return p
+
+    for n in range(2, min(nmax, 5) + 1):
+        e = tuple(range(n)); Tr = Traces(n); cnt = 0
+        for x in itertools.permutations(range(n)):
+            A = T(x)
+            vals = [dict(Phi(n, v, e, A)) for v in range(n)]
+            assert pmul({k: 1 for k in range(n)}, vals[0]) == Tr.val[(x, (n,))], ('Proposition 8.11(2)', x)
+            assert all(vals[v] == pmul({v: 1}, vals[0]) for v in range(n)), ('Proposition 8.11(2)', x)
+            for v in range(n - 1):
+                s = list(range(n)); s[v], s[v + 1] = s[v + 1], s[v]; s = tuple(s)
+                left = star(times_T(star(A), s))                     # T_{s_v} T_x
+                right = times_T(A, s)                                # T_x T_{s_v}
+                assert dict(Phi(n, v + 1, e, left)) == pmul({1: 1}, dict(Phi(n, v, e, right))), \
+                    ('Proposition 8.11(1)', x, v)
+                cnt += 1
+        # the proof of part (2): phi^(n)_q vanishes at the base elements c_m (+) d with m < n, and is [n]_q at c_n
+        for m in range(1, n + 1):
+            cm = tuple(range(1, m)) + (0,)
+            for d in itertools.permutations(range(n - m)):
+                x = cm + tuple(m + a for a in d)
+                assert Tr.val[(x, (n,))] == ({k: 1 for k in range(n)} if m == n else {}), ('proof of 8.11(2)', x)
+        print(f'  n = {n}: Proposition 8.11 on every T_x: part (1) in {cnt} cases, part (2) at every vertex; '
+              f'phi^(n)_q(T_(c_m + d)) = [m = n] [n]_q')
+    for n in range(2, nmax + 1):
+        w0 = tuple(range(n - 1, -1, -1)); e = tuple(range(n)); K0 = K(w0)
+        assert all(dict(Phi(n, v, e, K0)) == pmul({v: 1}, qfact(n - 1)) for v in range(n)), ('Example 8.A', n)
+    assert pstr(qfact(4)) == '1 + 3q + 5q^2 + 6q^3 + 5q^4 + 3q^5 + q^6'
+    print(f'  Example 8.A: Phi^(n)_v(K_w0) = q^(v-1) [n-1]_q! for n <= {nmax}')
+    if nmax >= 5:
+        e = tuple(range(5)); Kw = K(P('34152'))
+        assert L(P('34152')) == 5 and [pstr(Phi(5, v, e, Kw)) for v in range(5)] == \
+            ['1 + q', 'q + q^2', 'q^2 + q^3', 'q^3 + q^4', 'q^4 + q^5']
+        assert pstr(Traces(5).phi((5,), Kw)) == '1 + 2q + 2q^2 + 2q^3 + 2q^4 + q^5'
+        print('  Example 8.A: the values at 34152')
+    # the sentences after Corollary 8.8 (n = 4, a = 3)
+    e = tuple(range(4)); Tr = Traces(4); q3 = {0: 1, 1: 1, 2: 1}
+    got = {}
+    for w in ('3214', '3412', '4231'):
+        first = pmul(q3, dict(Phi(3, 0, e, K(P(w)))))
+        got[w] = (pstr(first), pstr(padd(Tr.phi((3, 1), K(P(w))), first, -1)))
+    assert got == {'3214': ('1 + 2q + 2q^2 + q^3', '0'), '3412': ('0', 'q + 2q^2 + q^3'),
+                   '4231': ('q + 2q^2 + 2q^3 + q^4', 'q^2 + q^3')}, got
+    print('  after Corollary 8.8: [3]_q Phi^(3)_1 and the difference at 3214, 3412, 4231')
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Section 8.3 (second part) and 8.4: reduction of the rank, symmetry at the end vertices, partial traces
+# ---------------------------------------------------------------------------------------------------------------
+
+_P1 = lambda s: tuple(int(a) - 1 for a in s)
+pbar = lambda p: {-k: c for k, c in p.items()}
+qint = lambda d, shift=0: {shift + k: 1 for k in range(d)}
+
+
+def scale(A, s):
+    return {w: r for w, r in ((w, pmul(p, s)) for w, p in A.items()) if r}
+
+
+def left_s(A, i):
+    """T_{s_i} A, through the anti-involution T_x -> T_{x^-1}."""
+    def inv(B):
+        out = {}
+        for w, p in B.items():
+            wi = [0] * len(w)
+            for j, x in enumerate(w):
+                wi[x] = j
+            out[tuple(wi)] = p
+        return out
+    return inv(times_s(inv(A), i))
+
+
+@lru_cache(maxsize=None)
+def _barT(w):
+    """bar(T_w) = T_{s_{i_1}}^{-1} ... T_{s_{i_r}}^{-1} for a reduced word, with T_s^{-1} = q^{-1} T_s + (q^{-1} - 1)."""
+    A = one(len(w))
+    for i in reduced_word(w):
+        A = hadd(scale(times_s(A, i), {-1: 1}), scale(A, {-1: 1, 0: -1}))
+    return tuple(sorted((x, tuple(sorted(p.items()))) for x, p in A.items()))
+
+
+def bar(A):
+    out = {}
+    for w, p in A.items():
+        out = hadd(out, {x: dict(r) for x, r in _barT(w)}, pbar(p))
+    return out
+
+
+# ---- the maps pr and partial of Lemma 8.12 ---------------------------------------------------------------------
+
+def pr(A):
+    n = len(next(iter(A))) if A else 0
+    return {w: p for w, p in A.items() if w[n - 1] == n - 1}
+
+
+def partial(A):
+    """partial(T_w) = T_x T_y for the factorisation w = x s_{n-1} y with y = s_{n-2} ... s_k."""
+    out = {}
+    for w, p in A.items():
+        n = len(w); k = w.index(n - 1)
+        if k == n - 1:
+            continue
+        x = tuple(a for a in w if a != n - 1) + (n - 1,)
+        y = tuple(range(k)) + (n - 2,) + tuple(range(k, n - 2)) + (n - 1,)
+        out = hadd(out, times_T(T(x), y), p)
+    return out
+
+
+def restrict(A):
+    return {w[:-1]: p for w, p in A.items()}
+
+
+def lam(A):
+    """lambda_n = Phi^(n)_1 = phi^(n)_q / [n]_q on an element of H_n."""
+    if not A:
+        return {}
+    n = len(next(iter(A)))
+    return Phi(n, 0, tuple(range(n)), A)
+
+
+def symuni(p, twice_centre):
+    if not p:
+        return True
+    lo, hi = min(p), max(p)
+    c = [p.get(k, 0) for k in range(lo, hi + 1)]
+    return (lo + hi == twice_centre and c == c[::-1] and min(c) >= 0
+            and all(c[i] <= c[i + 1] for i in range((len(c) - 1) // 2)))
+
+
+def check_rank_reduction(nmax):
+    for n in range(2, nmax + 1):
+        perms = list(itertools.permutations(range(n)))
+        small = [x for x in perms if x[n - 1] == n - 1]
+        s = n - 2                                                  # s_{n-1}, 0-indexed position
+        if n <= 5:
+            for a in small:
+                for b in small:
+                    h = times_T(times_s(T(a), s), b)               # T_a T_s T_b
+                    assert partial(h) == times_T(T(a), b) and not pr(h), ('Lemma 8.12, partial', a, b)
+            for x in perms:
+                Tx = T(x); bx = bar(Tx)
+                assert partial(bx) == scale(bar(partial(Tx)), {-1: 1}), ('Lemma 8.12, bar and partial', x)
+                assert pr(bx) == hadd(bar(pr(Tx)), scale(bar(partial(Tx)), {-1: 1, 0: -1})), ('Lemma 8.12, bar and pr', x)
+                assert lam(Tx) == lam(restrict(partial(Tx))), ('Lemma 8.12, trace recursion', x)
+        cnt = strings = 0
+        for w in perms:
+            if w[n - 1] == n - 1:
+                continue
+            Kw = K(w); Lw = L(w)
+            e = in_KL_basis(restrict(pr(Kw)), n - 1)
+            A = in_KL_basis(restrict(partial(Kw)), n - 1)
+            want = {}
+            for u, p in e.items():
+                f = {}
+                for j, c in p.items():
+                    assert c > 0, ('Theorem 8.13, positivity', w, u)
+                    assert 2 * j <= Lw - L(u) - 1, ('Theorem 8.13, degree bound', w, u)
+                    f = padd(f, pmul({0: c}, qint(Lw - L(u) - 2 * j, j)))
+                    strings += c
+                want[u] = f
+            assert A == want, ('Theorem 8.13, formula', w)
+            cnt += len(e)
+            if n <= 5:                                             # Corollary 8.14 and its recursion
+                val = {}
+                for u, f in want.items():
+                    val = padd(val, pmul(f, lam(K(u))))
+                assert val == lam(Kw) and symuni(val, Lw - n + 1), ('Corollary 8.14', w)
+        if n <= 5:
+            for w in small:
+                assert not lam(K(w))
+        print(f'  n = {n}: Theorem 8.13 at every w outside S_{n - 1}: {cnt} non-zero e_(u,w), {strings} strings'
+              + ('; Lemma 8.12 on the T basis; Corollary 8.14 at every K_w' if n <= 5 else ''))
+
+
+def check_example():
+    w = _P1('2431')
+    e = in_KL_basis(restrict(pr(K(w))), 3); A = in_KL_basis(restrict(partial(K(w))), 3)
+    assert {show(u): pstr(p) for u, p in e.items()} == {'231': '1'}, e
+    assert {show(u): pstr(p) for u, p in A.items()} == {'231': '1 + q'}, A
+    assert pstr(lam(K(_P1('231')))) == '1' and pstr(lam(K(w))) == '1 + q'
+    w = _P1('34152')
+    e = {show(u): pstr(p) for u, p in in_KL_basis(restrict(pr(K(w))), 4).items()}
+    A = {show(u): pstr(p) for u, p in in_KL_basis(restrict(partial(K(w))), 4).items()}
+    lv = {u: pstr(lam(K(_P1(u)))) for u in A}
+    assert L(w) == 5 and L(_P1('3412')) == 4 and e == {'3412': '1'} and A == {'3412': '1'} and lv == {'3412': '1 + q'}
+    assert pstr(lam(K(w))) == '1 + q'
+    print('  Example 8.B: 2431: pr = K_231, partial = (1 + q) K_231, lambda_4 = 1 + q;  34152: pr =', e,
+          ' partial =', A, ' lambda_4 =', lv, ' lambda_5 =', pstr(lam(K(w))))
+    return e, A, lv
+
+
+def check_symmetry(nmax):
+    for n in range(2, min(nmax, 5) + 1):
+        e = tuple(range(n))
+        for x in itertools.permutations(range(n)):
+            Tx = T(x); bx = bar(Tx)
+            for a in range(1, n + 1):
+                assert Phi(a, 0, e, bx) == pmul({1 - a: 1}, pbar(Phi(a, 0, e, Tx))), ('Proposition 8.15, v = 1', x, a)
+                assert Phi(a, n - 1, e, bx) == pmul({a - 1: 1}, pbar(Phi(a, n - 1, e, Tx))), ('Proposition 8.15, v = n', x, a)
+        for m in range(1, n + 1):                                  # the computation in the proof
+            c = tuple(range(1, m)) + (0,)
+            for d in itertools.permutations(range(n - m)):
+                x = c + tuple(m + y for y in d)
+                for a in range(1, n + 1):
+                    want = {1 - a: (-1) ** (m - a) * sgn(d)} if m >= a else {}
+                    assert Phi(a, 0, e, bar(T(x))) == want, ('proof of Proposition 8.15', x, a)
+        for w in itertools.permutations(range(n)):
+            for a in range(1, n + 1):
+                for v, c2 in ((0, L(w) - a + 1), (n - 1, L(w) + a - 1)):
+                    p = Phi(a, v, e, K(w))
+                    assert not p or (min(p) + max(p) == c2 and all(p.get(k, 0) == p.get(c2 - k, 0) for k in p)), \
+                        ('Proposition 8.15 at K_w', w, a, v)
+        print(f'  n = {n}: Proposition 8.15 on every T_x and at every K_w')
+
+
+# ---- the partial traces of Proposition 8.16; values are dicts {partition mu: polynomial}, in the basis h_mu -------
+
+def sadd(a, b, s=None):
+    out = dict(a)
+    for mu, p in b.items():
+        r = padd(out.get(mu, {}), p if s is None else pmul(p, s))
+        if r:
+            out[mu] = r
+        else:
+            out.pop(mu, None)
+    return out
+
+
+class PartialTraces:
+    def __init__(self, n):
+        self.n = n
+        self.tr = {k: Traces(k) for k in range(2, n)}
+
+    def ch(self, y):
+        """ch(T_y) = sum_lambda phi^lambda_q(T_y) h_lambda."""
+        k = len(y)
+        if k == 0:
+            return {(): {0: 1}}
+        if k == 1:
+            return {(1,): {0: 1}}
+        t = self.tr[k]
+        return {lam_: t.val[(y, lam_)] for lam_ in t.parts if t.val[(y, lam_)]}
+
+    def B(self, r, A):
+        n = self.n
+        out = {}
+        for d in coset_reps(n, r):
+            if d[0] != 0:
+                continue
+            blk = levi_blocks(times_T(A, d), r).get(d, {})
+            for (y2, y1), p in blk.items():
+                l = dict(Phi_T(r, 0, tuple(range(r)), y2))
+                if l:
+                    out = sadd(out, self.ch(y1), pmul(p, l))
+        return out
+
+
+def check_partial_traces(nmax):
+    here = os.path.dirname(os.path.abspath(__file__))
+    import pickle, subprocess, tempfile
+    for n in range(2, min(nmax, 5) + 1):
+        PT = PartialTraces(n)
+        perms = list(itertools.permutations(range(n)))
+        for r in range(1, n + 1):
+            if n <= 4:
+                for x in perms:
+                    Tx = T(x)
+                    for i in range(1, n - 1):
+                        assert PT.B(r, left_s(Tx, i)) == PT.B(r, times_s(Tx, i)), ('Proposition 8.16(1)', x, r, i)
+            for m in range(1, n + 1):
+                c = tuple(range(1, m)) + (0,)
+                for d in itertools.permutations(range(n - m)):
+                    x = c + tuple(m + y for y in d)
+                    assert PT.B(r, T(x)) == (PT.ch(d) if m == r else {}), ('Proposition 8.16(2)', x, r)
+        # second formula of (22) on the T basis: <h_mu, e_k> = [mu = (1^k)]
+        e = tuple(range(n))
+        for x in perms:
+            Bx = {r: PT.B(r, T(x)).get((1,) * (n - r), {}) for r in range(1, n + 1)}
+            for a in range(1, n + 1):
+                alt = {}
+                for r in range(a, n + 1):
+                    alt = padd(alt, pmul({0: (-1) ** (r - a)}, Bx[r]))
+                assert {k: v for k, v in alt.items() if v} == dict(Phi_T(a, 0, e, x)), ('equation (22), second formula', x, a)
+        msg = f'  n = {n}: Proposition 8.16(1)' + ('' if n <= 4 else ' (not run)') + ', (2) and the second formula of (22) on the T basis'
+        if n >= 3:
+            with tempfile.TemporaryDirectory() as tmp:
+                out = os.path.join(tmp, 'p1.pkl')
+                subprocess.run([sys.executable, 'pieces_char_k.py', '1', str(n), out],
+                               cwd=os.path.join(here, 'hook_chain'), check=True, stdout=subprocess.DEVNULL)
+                H = pickle.load(open(out, 'rb'))['h']
+
+            def piece(w, a):
+                """M_{c_a}(w) in the h basis."""
+                word = show(w)
+                key = next((k for k in H[word] if int(k.split(':')[0]) == a), None)
+                res = {}
+                for deg, cf in (H[word][key].items() if key else []):
+                    for mu, cc in cf.items():
+                        if int(cc):
+                            res = sadd(res, {tuple(mu): {deg: int(cc)}})
+                return res
+
+            def parts(k):
+                def gen(k, mx):
+                    if k == 0:
+                        yield ()
+                    for a in range(min(k, mx), 0, -1):
+                        for rest in gen(k - a, a):
+                            yield (a,) + rest
+                return list(gen(k, k))
+
+            nonzero = 0
+            for w in perms:
+                Kw = K(w)
+                for r in range(1, n + 1):
+                    rhs = {}
+                    for a in range(r, n + 1):
+                        for mu, p in piece(w, a).items():
+                            nu = tuple(sorted(mu + ((a - r,) if a > r else ()), reverse=True))
+                            rhs = sadd(rhs, {nu: p})
+                    got = PT.B(r, Kw)
+                    assert got == rhs, ('Proposition 8.16(3)', w, r, got, rhs)
+                    # Schur-positivity (part (4)): h_mu = sum_nu K_{nu,mu} s_nu
+                    for nu in parts(n - r):
+                        cf = {}
+                        for mu, p in got.items():
+                            kk = kostka(nu, mu) if mu else 1
+                            if kk:
+                                cf = padd(cf, pmul({0: kk}, p))
+                        assert all(c > 0 for c in cf.values()), ('Proposition 8.16(4)', w, r, nu)
+                    nonzero += bool(got)
+            msg += f'; (3) and (4) at every K_w ({nonzero} non-zero values)'
+        print(msg)
+
+
 def main():
     sys.stdout.reconfigure(line_buffering=True)        # progress lines appear as they are printed, also in a log file
     ap = argparse.ArgumentParser()
@@ -1331,6 +1691,14 @@ def main():
     print('== Section 8: the end vertices ==')
     check_section8(nmax)
     check_interior(nmax)
+    check_onerow(nmax)
+    print('  Lemma 8.12, Theorem 8.13, Corollary 8.14 (reduction of the rank, one row)')
+    check_rank_reduction(nmax)
+    check_example()
+    print('  Proposition 8.15 (symmetry at the end vertices)')
+    check_symmetry(nmax)
+    print('  Proposition 8.16 (partial traces)')
+    check_partial_traces(nmax)
     print('all checks passed')
 
 
