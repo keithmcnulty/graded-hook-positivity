@@ -1,5 +1,7 @@
 # Code for "A proof of Haiman's conjecture for hook shapes"
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24938996.svg)](https://doi.org/10.5281/zenodo.24938996)
+
 Keith McNulty. Code accompanying the paper *A proof of Haiman's conjecture for hook shapes* (preprint, 2026;
 arXiv identifier to be added). Archived on Zenodo: version v1.0.0 = [doi:10.5281/zenodo.24938997](https://doi.org/10.5281/zenodo.24938997)
 (all versions: [doi:10.5281/zenodo.24938996](https://doi.org/10.5281/zenodo.24938996)). Every number printed in the paper is asserted by one of the three scripts below, and
