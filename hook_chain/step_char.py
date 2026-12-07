@@ -1,10 +1,10 @@
-"""The transition characters B_{c -> c'} of Theorem 7.13(2) between depths R and R - 1 (Proposition 7.14(3)).
+"""The transition characters B_{c -> c'} of Theorem 8.4(2) between depths R and R - 1 (Proposition 8.5(3)).
 
 K3, K2 = outputs of pieces_char_k.py for depths R, R - 1 and the same n. For a depth-R support Z of span m and a
 depth-(R-1) support Z' of span m' <= m, B_{Z -> Z'} in Lambda_{m-m'}[q] is computed in the ambient group S_m from a
 generator u of Z (M_Z(u) a constant, all other depth-R summands of u smaller):
     B_{Z -> Z'} = ( M'_{Z'}(u) - sum_{Y != Z} B_{Y -> Z'} * M_Y(u) ) / M_Z(u),
-and then the identity M'_{Z'}(w) = sum_Z B_{Z -> Z'} * M_Z(w) of Proposition 7.14(3) (products = induction products) is
+and then the identity M'_{Z'}(w) = sum_Z B_{Z -> Z'} * M_Z(w) of Proposition 8.5(3) (products = induction products) is
 TESTED for every w of every ambient group m <= nn <= n. Reported: failures; the B that are not h-positive in some degree;
 the B that are not multiples of the trivial character, with their h-expansions. Writes K3_stepchar.pkl beside K3.
 Usage: step_char.py n K3.pkl K2.pkl

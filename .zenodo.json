@@ -1,7 +1,7 @@
 {
   "title": "Code for \"A proof of Haiman's conjecture for hook shapes\"",
   "upload_type": "software",
-  "description": "Scripts that reproduce every computational claim of the paper \"A proof of Haiman's conjecture for hook shapes\" by Keith McNulty: the examples and figures, the checks of Sections 3-5, and the Section 7 computation of the decomposition of Lusztig varieties behind the hook formula (Example 7.B, Remark 7.22).",
+  "description": "Scripts that reproduce every computational claim of the paper \"A proof of Haiman's conjecture for hook shapes\" by Keith McNulty: every number printed in the paper, exact checks of the statements of Part I (positivity), the computation of the decomposition of Lusztig varieties behind the hook formula of Part II (unimodality; Example 8.B, Remark 8.13), and the checks of Part III (the two proofs compared: relative traces and end vertices, the reduction of the rank, and the orientation formula at smooth permutations).",
   "creators": [{"name": "McNulty, Keith"}],
   "license": "MIT",
   "keywords": ["Kazhdan-Lusztig polynomials", "Hecke algebra", "immanants", "Haiman's conjecture", "hook shapes"]

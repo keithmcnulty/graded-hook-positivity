@@ -1,9 +1,9 @@
-"""The multiplicities M_c(w) of Theorem 7.13(1) at depth R, as graded characters, for every w in S_nn, nn <= n.
+"""The multiplicities M_c(w) of Theorem 8.4(1) at depth R, as graded characters, for every w in S_nn, nn <= n.
 
 For each ambient nn = R, .., n: stalk characters St_w(m, kappa) in Lambda_{nn-m}[q] from dl_recursion_k.counts(char=True);
-IC stalk characters I_{Z,c} in Lambda_{m - m_c}[q] of each support (Lemma 7.11), computed in the ambient group S_m where
-its top class first appears and reused afterwards (Theorem 7.13(2)); multiplicities M_Z(w) in Lambda_{nn-m}[q] by peeling.
-Checks printed: zero remainder, palindromy (Proposition 7.14(2)), Schur-positivity and h-positivity in every degree.
+IC stalk characters I_{Z,c} in Lambda_{m - m_c}[q] of each support (Lemma 8.2), computed in the ambient group S_m where
+its top class first appears and reused afterwards (Theorem 8.4(2)); multiplicities M_Z(w) in Lambda_{nn-m}[q] by peeling.
+Checks printed: zero remainder, palindromy (Proposition 8.5(2)), Schur-positivity and h-positivity in every degree.
 Output OUT.pkl: {'M': {nn: {w: {support: {rho: [coefficients in q, as strings]}}}} (p-basis), 'dim': {support: dim},
                  'h': {w: {support: {degree: {mu: coeff}}}} for nn = n}.  Supports are named 'm:c' with c the
                  canonical permutation of the class (the c of the paper).

@@ -1,4 +1,4 @@
-"""Shared routines for the decomposition of Theorem 7.13 at depth two (symmetric functions over Z[q], IC stalk
+"""Shared routines for the decomposition of Theorem 8.4 at depth two (symmetric functions over Z[q], IC stalk
 characters, peeling); pieces_char_k.py and step_char.py import its middle part
 (from the Lambda[q] section marker to the start of the IC computation) by source slicing.
 
@@ -6,13 +6,13 @@ Setting. X is split on U = C[X]P (dim m) and has Frobenius type rho |- n - m on 
 of Pi_{2*} IC(Y_w) at a point of the stratum (m, kappa) is
     St_w(m, kappa)(rho) = sum_v P_{v,w}(q) N_v(m, kappa)(rho)(q)          (dl_recursion.counts(n, char=True)),
 a class function of S_{n-m} with values in Z[q], stored by its Frobenius characteristic (p-basis).
-The supports are the closures of the strata (Lemma 7.11, Corollary 7.8). A summand supported on Z (top class of span
+The supports are the closures of the strata (Lemma 8.2, Corollary 7.8). A summand supported on Z (top class of span
 m) with multiplicity M in Lambda_{n-m}[q] contributes M * I_{Z,i} to the stalk on a stratum i of Z, where the IC stalk
-character I_{Z,i} in Lambda_{m - m_i}[q] does not depend on n (Theorem 7.13(2): independence of the ambient rank). So
-I_{Z,i} is computed once in S_m, from a generator u (Proposition 7.15) with a constant top stalk, and then the
-multiplicities M_Z(w) of Theorem 7.13(1) are peeled from the top for every w in S_n.
+character I_{Z,i} in Lambda_{m - m_i}[q] does not depend on n (Theorem 8.4(2): independence of the ambient rank). So
+I_{Z,i} is computed once in S_m, from a generator u (Proposition 8.6) with a constant top stalk, and then the
+multiplicities M_Z(w) of Theorem 8.4(1) are peeled from the top for every w in S_n.
 Consistency checks printed: zero remainder after peeling; every M_Z(w) palindromic about (l(w) - dim Z)/2
-(Proposition 7.14(2)); Schur-positive in every degree (Proposition 7.14(1)); h-positivity.
+(Proposition 8.5(2)); Schur-positive in every degree (Proposition 8.5(1)); h-positivity.
 Standalone usage: pieces_char.py n STRATA.pkl OUT.pkl [DIR w ...]  (the optional comparison with point-count tables at
 n = 5 needs tables that are not part of this supplement).
 

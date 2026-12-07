@@ -13,25 +13,25 @@ Mathematics (notation of the paper).
     Definition 4.1:  Phi^(b)_{v,rho}(h) = sgn(rho) (-1)^{b-1} sum_c <b'_c, h b'_{(v, rho c_1, .., rho c_{b-2})}>.
     Lemma 4.2 (recursion through iota), Lemma 4.3 (q = 1),
     Lemma 4.5 (N_1: T_s + 1 has rank one), Lemma 4.6 (good rotations), Theorem 4.8 (positivity on K_u, u != e).
-  * Section 7 (unimodality): the sets G_{R,m} of Definition 7.3, the elements b_c and w_c of Section 7.6 with
+  * Sections 7-8 (unimodality): the sets G_{R,m} of Definition 7.3, the elements b_c and w_c of Section 8.2 with
     Lemma 7.4(1) and the count of G_{R,m} (all R, m <= 6; R <= 5, m <= 10 on the words with the first property),
-    Lemmas 7.16 and 7.18 (R <= 5, m <= 10), Figure 1, Examples 7.A and 7.B.  The factors beta_c and sigma_c(w) of
-    Example 7.B are computed by hook_formula_check.py (they need the decomposition of Theorem 7.13; see Remark 7.22);
+    Lemmas 8.7 and 8.9 (R <= 5, m <= 10), Figure 1, Examples 8.A and 8.B.  The factors beta_c and sigma_c(w) of
+    Example 8.B are computed by hook_formula_check.py (they need the decomposition of Theorem 8.4; see Remark 8.13);
     this script checks their centres and that the terms add up to the independently computed hook values.
-  * Section 8: Lemmas 8.4 (relative traces, every vertex), 8.5 (base values) and Theorem 8.1(2) on every T_x;
-    Theorem 8.1(1) and Corollary 8.2 at every K_w against M_{c_a}(w) from hook_chain/pieces_char_k.py 1 n; Corollary 8.8;
-    the formula of Remark 8.10 against hook_chain/pieces_char_k.py 2 n (n <= 5).
-    Remark 8.10 in general (check_interior): for every interior vertex 1 < v < n, every a and every w in S_n, n <= 5,
+  * Section 9: Lemmas 9.4 (relative traces, every vertex), 9.5 (base values) and Theorem 9.1(2) on every T_x;
+    Theorem 9.1(1) and Corollary 9.2 at every K_w against M_{c_a}(w) from hook_chain/pieces_char_k.py 1 n; Corollary 9.8;
+    the formula of Remark 9.10 against hook_chain/pieces_char_k.py 2 n (n <= 5).
+    Remark 9.10 in general (check_interior): for every interior vertex 1 < v < n, every a and every w in S_n, n <= 5,
         Phi^(a)_v(K_w) = sum_{m >= a} sum_{c in G_{v,m}} alpha^(a)_{v,c}(q) <M_c(w), e_{n-m}>,
     with the coefficients alpha in N[q] stored in interior_vertex_coefficients.json; they depend on (v, a, c) only, not
     on n or w.  The identity is asserted exactly (integer polynomials) against hook_chain/pieces_char_k.py v n.  The
     stored coefficients were found by --find-interior (a linear programme in floating point, whose rounded solution is
     then verified exactly before it is written); the check itself uses no floating point.
-    Section 8.3, second part: Lemma 8.12 (the maps pr and partial, the two bar identities, lambda_n = lambda_{n-1} partial)
-    on every T_x, n <= 5; Theorem 8.13 at every w outside S_{n-1} (positivity and degree bound of the e_{u,w}, the formula
-    for partial(K_w)); Corollary 8.14 and its recursion at every K_w, n <= 5; Example 8.B.
-    Section 8.4: Proposition 8.15 on every T_x and at every K_w, n <= 5; Proposition 8.16(1) on every T_x for n <= 4,
-    (2) and the second formula of (22) on every T_x for n <= 5, and (3), (4) at every K_w, n <= 5, against M_{c_a}(w)
+    Section 10: Lemma 10.2 (the maps pr and partial, the two bar identities, lambda_n = lambda_{n-1} partial)
+    on every T_x, n <= 5; Theorem 10.3 at every w outside S_{n-1} (positivity and degree bound of the e_{u,w}, the formula
+    for partial(K_w)); Corollary 10.4 and its recursion at every K_w, n <= 5; Example 10.B.
+    Section 11: Proposition 11.1 on every T_x and at every K_w, n <= 5; Proposition 11.2(1) on every T_x for n <= 4,
+    (2) and the second formula of (23) on every T_x for n <= 5, and (3), (4) at every K_w, n <= 5, against M_{c_a}(w)
     from hook_chain/pieces_char_k.py 1 n.
   * Section 5: theta_k(h) = tr_{N_k}(h C_k); sum_k theta_k = n eps (Lemma 5.2); theta_k is the trace with characteristic
     (-1)^{k-1} p_k e_{n-k}; sum_v Phi^(a)_{v,e} = phi^{(a,1^{n-a})}_q.  The monomial traces phi^lambda_q(T_x) used for
@@ -580,7 +580,7 @@ def check_consequences(n):
 # ---------------------------------------------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------------------------------------------
-# Section 7: unimodality.  The sets G_{R,m}, the elements b_c and w_c, and the examples
+# Sections 7-8: unimodality.  The sets G_{R,m}, the elements b_c and w_c, and the examples
 # ---------------------------------------------------------------------------------------------------------------
 
 def lis_len(u):
@@ -636,7 +636,7 @@ def layer_element(sigma, k):
 
 
 def block_elements(sigma, k):
-    """b_c and w_c of Section 7.6, and the steps of Lemma 7.18 (each step is checked to be as in Lemma 7.17)."""
+    """b_c and w_c of Section 8.2, and the steps of Lemma 8.9 (each step is checked to be as in Lemma 8.8)."""
     R = len(sigma); m = R + sum(k); labels = [[] for _ in range(R)]; nxt = R; blocks = []
     for r in sorted((r for r in range(R) if k[r]), key=lambda r: (k[r], r)):
         labels[r] = list(range(nxt, nxt + k[r])); blocks.append((r, nxt, nxt + k[r] - 1)); nxt += k[r]
@@ -650,7 +650,7 @@ def block_elements(sigma, k):
                 w[j] = a + e - 1 - j
             w[e] = sigma[r]
     w = tuple(w)
-    # replay the proof of Lemma 7.18: exchange the values i, i+1 (i >= R, 0-indexed) when i stands to the left of
+    # replay the proof of Lemma 8.9: exchange the values i, i+1 (i >= R, 0-indexed) when i stands to the left of
     # i + 1 and the positions i, i + 1 carry a descent
     cur = list(b)
 
@@ -729,7 +729,7 @@ def check_unimodal_section(nmax):
                     ncheck += 1
             assert size == factorial(R) * comb(m - 1, R - 1), (R, m, size)
     print(f'  Lemma 7.4(1) and the count of G_(R,m) on {ncheck} words with the first property, 7 <= m <= 10, R <= 5')
-    # Lemmas 7.16 and 7.18
+    # Lemmas 8.7 and 8.9
     cnt = 0
     for R in range(1, 6):
         for m in range(R, 11):
@@ -742,13 +742,13 @@ def check_unimodal_section(nmax):
                     assert (sb, tuple(len(x) for x in bb)) == (sigma, k) and L(b) == L(c), (sigma, k, b, c)
                     assert lis_len(w) <= R, (sigma, k, w)
                     cnt += 1
-    assert cnt == 36100, cnt                 # the number printed in Remark 7.22
-    print(f'  Lemmas 7.16, 7.18: l(b_c) = l(c), the steps from b_c to w_c, lis(w_c) <= R for {cnt} elements c, R <= 5, m <= 10')
+    assert cnt == 36100, cnt                 # the number printed in Remark 8.13
+    print(f'  Lemmas 8.7, 8.9: l(b_c) = l(c), the steps from b_c to w_c, lis(w_c) <= R for {cnt} elements c, R <= 5, m <= 10')
     # Figure 1
     c = layer_element((1, 0), (2, 1)); b, w = block_elements((1, 0), (2, 1))
     assert (show(c), show(b), show(w)) == ('34512', '43152', '53142') and lis_len(w) == 2
     print('  Figure 1: c = 34512, b_c = 43152, w_c = 53142')
-    # the worked example with R = 3 after Proposition 7.15
+    # the worked example with R = 3 after Proposition 8.6
     L1 = lambda u: sum(1 for i in range(len(u)) for j in range(i) if u[j] > u[i])
     c = layer_element((1, 2, 0), (2, 1, 2)); b, w = block_elements((1, 2, 0), (2, 1, 2))
     assert (show(c), show(b), show(w)) == ('45673821', '54736281', '64835271')
@@ -756,7 +756,7 @@ def check_unimodal_section(nmax):
     step = list(b); i, j = step.index(4), step.index(5); step[i], step[j] = 5, 4      # exchange the values 5 and 6
     assert show(step) == '64735281'
     print('  Example with R = 3: c = 45673821, b_c = 54736281, w_c = 64835271, lengths 17, 17, 19, lis(w_c) = 3')
-    # Haiman's theorem as used in Proposition 7.19: s_mu occurs in Ch_w only if mu has at most lis(w) parts
+    # Haiman's theorem as used in Proposition 8.10: s_mu occurs in Ch_w only if mu has at most lis(w) parts
     for n in range(2, min(nmax, 5) + 1):
         TR = Traces(n)
         for u in itertools.permutations(range(n)):
@@ -772,15 +772,15 @@ def check_unimodal_section(nmax):
                 assert in_N(chi), (u, mu)
                 if chi:
                     assert len(mu) <= lis_len(u), (u, mu)
-    print(f'  Lemma 2.3 (as used in Proposition 7.19): the Schur functions in Ch_w have at most lis(w) parts, n <= {min(nmax, 5)}')
-    # Example 7.A: n = 3, a = 2; one term beta_c * 1 for each w
+    print(f'  Lemma 2.3 (as used in Proposition 8.10): the Schur functions in Ch_w have at most lis(w) parts, n <= {min(nmax, 5)}')
+    # Example 8.A: n = 3, a = 2; one term beta_c * 1 for each w
     T3 = Traces(3)
     terms3 = {'123': {}, '132': {0: 1, 1: 1}, '213': {0: 1, 1: 1}, '231': {1: 1}, '312': {1: 1}, '321': {}}
     for ws, val in terms3.items():
         got = {e: v for e, v in T3.phi((2, 1), K(P(ws))).items() if v}
         assert got == val and sym_unimodal(val, L(P(ws))), (ws, got)
-    print('  Example 7.A: the hook formula at n = 3, a = 2')
-    # Example 7.B: n = 4, a = 3.  The factors are computed by hook_formula_check.py (Remark 7.22); here: centres and sums
+    print('  Example 8.A: the hook formula at n = 3, a = 2')
+    # Example 8.B: n = 4, a = 3.  The factors are computed by hook_formula_check.py (Remark 8.13); here: centres and sums
     T4 = Traces(4)
     table = {'3214': [('231', {0: 1, 1: 1, 2: 1}, {0: 1, 1: 1})],
              '3412': [('3412', {2: 1}, {0: 1}), ('1342', {0: 1, 1: 1, 2: 1}, {1: 1})],
@@ -795,8 +795,8 @@ def check_unimodal_section(nmax):
             tot = padd(tot, pmul(beta, sg))
         got = {e: v for e, v in T4.phi((3, 1), K(w)).items() if v}
         assert tot == got == values[ws] and sym_unimodal(tot, L(w)), (ws, tot, got)
-    print('  Example 7.B: the terms have the stated centres and add up to phi^(3,1)_q(K_w), w = 3214, 3412, 4231')
-    # Theorem 1.2: unimodality of every hook value, n <= nmax (independent of Section 7)
+    print('  Example 8.B: the terms have the stated centres and add up to phi^(3,1)_q(K_w), w = 3214, 3412, 4231')
+    # Theorem 1.2: unimodality of every hook value, n <= nmax (independent of Sections 7-8)
     for n in range(1, min(nmax, 6) + 1):
         TR = Traces(n)
         for u in itertools.permutations(range(n)):
@@ -808,9 +808,9 @@ def check_unimodal_section(nmax):
 
 
 def check_section8(nmax):
-    """Section 8: Lemma 8.4 (every vertex), Lemma 8.5 and Theorem 8.1 on the whole T basis, Theorem 8.1(1) against the
-    multiplicities M_{c_a}(w) computed through the chain (hook_chain/pieces_char_k.py 1 n), with Corollaries 8.2 and 8.8,
-    and the formula of Remark 8.10 against the multiplicities of depth two (pieces_char_k.py 2 n)."""
+    """Section 9: Lemma 9.4 (every vertex), Lemma 9.5 and Theorem 9.1 on the whole T basis, Theorem 9.1(1) against the
+    multiplicities M_{c_a}(w) computed through the chain (hook_chain/pieces_char_k.py 1 n), with Corollaries 9.2 and 9.8,
+    and the formula of Remark 9.10 against the multiplicities of depth two (pieces_char_k.py 2 n)."""
     import pickle, subprocess, tempfile
     def inv_elt(A):
         out = {}
@@ -839,17 +839,17 @@ def check_section8(nmax):
                     l, r = left_s(i, Tx), times_s(Tx, i)
                     for v in range(n):           # every vertex: T_s with s = s_i, v not in {i, i+1}
                         if v not in (i, i + 1):
-                            assert ph(a, v, l) == ph(a, v, r), ('Lemma 8.4', n, a, x, i, v)
-                assert ph(a, n - 1, Tx) == pmul({a - 1: 1}, ph(a, 0, T(conj0(x)))), ('Theorem 8.1(2)', n, a, x)
+                            assert ph(a, v, l) == ph(a, v, r), ('Lemma 9.4', n, a, x, i, v)
+                assert ph(a, n - 1, Tx) == pmul({a - 1: 1}, ph(a, 0, T(conj0(x)))), ('Theorem 9.1(2)', n, a, x)
         for m in range(1, n + 1):
             c = tuple(list(range(1, m)) + [0])
             for d in itertools.permutations(range(n - m)):
                 x1 = c + tuple(m + y for y in d)
                 for a in range(1, n + 1):
                     want = {0: (-1) ** (m - a) * sgn(d)} if m >= a else {}
-                    assert ph(a, 0, T(x1)) == want, ('Lemma 8.5, v = 1', x1, a)
-                    assert ph(a, n - 1, T(conj0(x1))) == pmul({a - 1: 1}, want), ('Lemma 8.5, v = n', x1, a)
-        msg = f'  n = {n}: Lemma 8.4 (every vertex), Lemma 8.5 and Theorem 8.1(2) on every T_x'
+                    assert ph(a, 0, T(x1)) == want, ('Lemma 9.5, v = 1', x1, a)
+                    assert ph(a, n - 1, T(conj0(x1))) == pmul({a - 1: 1}, want), ('Lemma 9.5, v = n', x1, a)
+        msg = f'  n = {n}: Lemma 9.4 (every vertex), Lemma 9.5 and Theorem 9.1(2) on every T_x'
         if n >= 3:
             with tempfile.TemporaryDirectory() as tmp:
                 out = os.path.join(tmp, 'p1.pkl')
@@ -869,11 +869,11 @@ def check_section8(nmax):
                 Kw = K(w)
                 for a in range(1, n + 1):
                     f1, fn = ph(a, 0, Kw), ph(a, n - 1, Kw)
-                    assert f1 == sign_mult(w, a), ('Theorem 8.1(1)', w, a, f1)
-                    assert fn == pmul({a - 1: 1}, sign_mult(conj0(w), a)), ('Theorem 8.1(2) at K_w', w, a)
-                    assert symuni(f1, L(w) - a + 1) and symuni(fn, L(w) + a - 1), ('Corollary 8.2', w, a)
-            msg += '; Theorem 8.1(1) and Corollary 8.2 at every K_w against the multiplicities M_{c_a}(w)'
-            # Corollary 8.8: phi - [a]_q Phi_1 and phi - [a]_{1/q} Phi_n are in N[q], symmetric unimodal about l(w)/2
+                    assert f1 == sign_mult(w, a), ('Theorem 9.1(1)', w, a, f1)
+                    assert fn == pmul({a - 1: 1}, sign_mult(conj0(w), a)), ('Theorem 9.1(2) at K_w', w, a)
+                    assert symuni(f1, L(w) - a + 1) and symuni(fn, L(w) + a - 1), ('Corollary 9.2', w, a)
+            msg += '; Theorem 9.1(1) and Corollary 9.2 at every K_w against the multiplicities M_{c_a}(w)'
+            # Corollary 9.8: phi - [a]_q Phi_1 and phi - [a]_{1/q} Phi_n are in N[q], symmetric unimodal about l(w)/2
             ident = tuple(range(n))
             for w in perms:
                 Kw = K(w)
@@ -887,8 +887,8 @@ def check_section8(nmax):
                     dn = padd(tot, pmul({k - (a - 1): 1 for k in range(a)}, vals[n - 1]), -1)
                     for dd in (d1, dn):
                         dd = {k: c for k, c in dd.items() if c}
-                        assert all(c > 0 for c in dd.values()) and symuni(dd, L(w)), ('Corollary 8.8', w, a, dd)
-            # Remark 8.10: Phi^(2)_2 through the multiplicities of the direct image to the flags (F_1 < F_2)
+                        assert all(c > 0 for c in dd.values()) and symuni(dd, L(w)), ('Corollary 9.8', w, a, dd)
+            # Remark 9.10: Phi^(2)_2 through the multiplicities of the direct image to the flags (F_1 < F_2)
             with tempfile.TemporaryDirectory() as tmp:
                 out = os.path.join(tmp, 'p2.pkl')
                 subprocess.run([sys.executable, 'pieces_char_k.py', '2', str(n), out], cwd=os.path.join(here, 'hook_chain'),
@@ -905,12 +905,12 @@ def check_section8(nmax):
                 rhs = sign2(w, '2:21', n - 2, 1)
                 for key, sh_ in (('3:132', 0), ('3:231', 1), ('3:312', 1)):
                     rhs = padd(rhs, sign2(w, key, n - 3, sh_))
-                assert ph(2, 1, K(w)) == {k: c for k, c in rhs.items() if c}, ('Remark 8.10', w)
-            msg += '; Corollary 8.8; the formula of Remark 8.10 for Phi^(2)_2'
+                assert ph(2, 1, K(w)) == {k: c for k, c in rhs.items() if c}, ('Remark 9.10', w)
+            msg += '; Corollary 9.8; the formula of Remark 9.10 for Phi^(2)_2'
         print(msg)
     P_ = lambda s_: tuple(int(a) - 1 for a in s_)
     assert ph(2, 0, K(P_('213'))) == {0: 1} and ph(2, 2, K(P_('132'))) == {1: 1}
-    print('  after Corollary 8.2: Phi^(2)_1(K_213) = 1, Phi^(2)_3(K_132) = q')
+    print('  after Corollary 9.2: Phi^(2)_1(K_213) = 1, Phi^(2)_3(K_132) = q')
 
 
 def _interior_data(n, v, here):
@@ -935,7 +935,7 @@ def _interior_data(n, v, here):
 
 
 def _interior_system(v, a, data, nmax, smax=13):
-    """The linear system of Remark 8.10 for one (v, a): unknowns = coefficient of q^s, 0 <= s < smax, of alpha^(a)_{v,c}
+    """The linear system of Remark 9.10 for one (v, a): unknowns = coefficient of q^s, 0 <= s < smax, of alpha^(a)_{v,c}
     for each support c ('m:c') that occurs; one equation for each n = max(v + 1, a), .., nmax, each w in S_n and each
     degree.  Returns (feats, eqs): feats = {(support, s): column}, eqs = list of ({column: integer}, right side)."""
     feats, eqs = {}, []
@@ -982,7 +982,7 @@ def _rank_mod_p(eqs, ncols, p=2147483629):
 
 
 def find_interior(path, nmax=5):
-    """Find the coefficients alpha^(a)_{v,c}(q) of Remark 8.10, one system for each (v, a) with the equations of all
+    """Find the coefficients alpha^(a)_{v,c}(q) of Remark 9.10, one system for each (v, a) with the equations of all
     n = v + 1, .., nmax together, so that the coefficients do not depend on n.  A linear programme (non-negative
     solution of least sum) gives a candidate, which is rounded and verified exactly; nothing is written unless every
     case verifies.  (By check_interior the solution is in fact unique.)"""
@@ -1016,7 +1016,7 @@ def find_interior(path, nmax=5):
 
 
 def check_interior(nmax):
-    """Remark 8.10: the identity of the module docstring for every 1 < v < n <= 5, 1 <= a <= n and w in S_n, exactly,
+    """Remark 9.10: the identity of the module docstring for every 1 < v < n <= 5, 1 <= a <= n and w in S_n, exactly,
     with the stored coefficients; they are non-negative and vanish unless m >= a; and they are the only solution of
     the linear system (coefficients of q^s, s < 13; full column rank modulo a prime).  Prints the case a = v = 2."""
     import json
@@ -1039,25 +1039,25 @@ def check_interior(nmax):
             x = {j: sol.get(key, {}).get(str(s_), 0) for (key, s_), j in feats.items()}
             assert set(sol) <= {key for key, _ in feats}, (v, a)
             for e_, r_ in eqs:
-                assert sum(cc * x[j] for j, cc in e_.items()) == r_, ('Remark 8.10', v, a)
+                assert sum(cc * x[j] for j, cc in e_.items()) == r_, ('Remark 9.10', v, a)
             if top == 5:
-                assert _rank_mod_p(eqs, len(feats)) == len(feats), ('Remark 8.10, uniqueness', v, a)
+                assert _rank_mod_p(eqs, len(feats)) == len(feats), ('Remark 9.10, uniqueness', v, a)
             for n in range(max(v + 1, a), top + 1):
                 cases[n] += len(data[n])
     for n in range(3, top + 1):
-        print(f'  n = {n}: Remark 8.10 at every interior vertex: Phi^(a)_v(K_w) = sum_c alpha^(a)_(v,c) <M_c(w), e_(n-m)> '
+        print(f'  n = {n}: Remark 9.10 at every interior vertex: Phi^(a)_v(K_w) = sum_c alpha^(a)_(v,c) <M_c(w), e_(n-m)> '
               f'in {cases[n]} cases (v, a, w)')
     cnt = {v_: sum(len(sol) for sol in ta.values()) for v_, ta in table.items()}
     assert cnt == {'2': 32, '3': 105, '4': 204}, cnt
-    print(f'  Remark 8.10: non-zero coefficients alpha^(a)_(v,c) by v: {cnt}, all in N[q], zero unless m >= a'
+    print(f'  Remark 9.10: non-zero coefficients alpha^(a)_(v,c) by v: {cnt}, all in N[q], zero unless m >= a'
           + ('; the linear system has a unique solution for every (v, a)' if top == 5 else ''))
 
 
 def check_onerow(nmax):
-    """Proposition 8.11 (one row, a = n) on the whole T basis, n <= min(nmax, 5): part (1),
+    """Proposition 10.1 (one row, a = n) on the whole T basis, n <= min(nmax, 5): part (1),
     Phi^(n)_{v+1}(T_{s_v} h) = q Phi^(n)_v(h T_{s_v}); part (2), Phi^(n)_v = q^(v-1) Phi^(n)_1 and
-    [n]_q Phi^(n)_1 = phi^(n)_q (against the class polynomials).  Example 8.A: Phi^(n)_v(K_{w_0}) = q^(v-1) [n-1]_q!
-    for n <= nmax, and the values at 34152 and after Corollary 8.8."""
+    [n]_q Phi^(n)_1 = phi^(n)_q (against the class polynomials).  Example 10.A: Phi^(n)_v(K_{w_0}) = q^(v-1) [n-1]_q!
+    for n <= nmax, and the values at 34152 and after Corollary 9.8."""
     P = lambda s: tuple(int(a) - 1 for a in s)
 
     def inverse(x):
@@ -1079,14 +1079,14 @@ def check_onerow(nmax):
         for x in itertools.permutations(range(n)):
             A = T(x)
             vals = [dict(Phi(n, v, e, A)) for v in range(n)]
-            assert pmul({k: 1 for k in range(n)}, vals[0]) == Tr.val[(x, (n,))], ('Proposition 8.11(2)', x)
-            assert all(vals[v] == pmul({v: 1}, vals[0]) for v in range(n)), ('Proposition 8.11(2)', x)
+            assert pmul({k: 1 for k in range(n)}, vals[0]) == Tr.val[(x, (n,))], ('Proposition 10.1(2)', x)
+            assert all(vals[v] == pmul({v: 1}, vals[0]) for v in range(n)), ('Proposition 10.1(2)', x)
             for v in range(n - 1):
                 s = list(range(n)); s[v], s[v + 1] = s[v + 1], s[v]; s = tuple(s)
                 left = star(times_T(star(A), s))                     # T_{s_v} T_x
                 right = times_T(A, s)                                # T_x T_{s_v}
                 assert dict(Phi(n, v + 1, e, left)) == pmul({1: 1}, dict(Phi(n, v, e, right))), \
-                    ('Proposition 8.11(1)', x, v)
+                    ('Proposition 10.1(1)', x, v)
                 cnt += 1
         # the proof of part (2): phi^(n)_q vanishes at the base elements c_m (+) d with m < n, and is [n]_q at c_n
         for m in range(1, n + 1):
@@ -1094,20 +1094,20 @@ def check_onerow(nmax):
             for d in itertools.permutations(range(n - m)):
                 x = cm + tuple(m + a for a in d)
                 assert Tr.val[(x, (n,))] == ({k: 1 for k in range(n)} if m == n else {}), ('proof of 8.11(2)', x)
-        print(f'  n = {n}: Proposition 8.11 on every T_x: part (1) in {cnt} cases, part (2) at every vertex; '
+        print(f'  n = {n}: Proposition 10.1 on every T_x: part (1) in {cnt} cases, part (2) at every vertex; '
               f'phi^(n)_q(T_(c_m + d)) = [m = n] [n]_q')
     for n in range(2, nmax + 1):
         w0 = tuple(range(n - 1, -1, -1)); e = tuple(range(n)); K0 = K(w0)
-        assert all(dict(Phi(n, v, e, K0)) == pmul({v: 1}, qfact(n - 1)) for v in range(n)), ('Example 8.A', n)
+        assert all(dict(Phi(n, v, e, K0)) == pmul({v: 1}, qfact(n - 1)) for v in range(n)), ('Example 10.A', n)
     assert pstr(qfact(4)) == '1 + 3q + 5q^2 + 6q^3 + 5q^4 + 3q^5 + q^6'
-    print(f'  Example 8.A: Phi^(n)_v(K_w0) = q^(v-1) [n-1]_q! for n <= {nmax}')
+    print(f'  Example 10.A: Phi^(n)_v(K_w0) = q^(v-1) [n-1]_q! for n <= {nmax}')
     if nmax >= 5:
         e = tuple(range(5)); Kw = K(P('34152'))
         assert L(P('34152')) == 5 and [pstr(Phi(5, v, e, Kw)) for v in range(5)] == \
             ['1 + q', 'q + q^2', 'q^2 + q^3', 'q^3 + q^4', 'q^4 + q^5']
         assert pstr(Traces(5).phi((5,), Kw)) == '1 + 2q + 2q^2 + 2q^3 + 2q^4 + q^5'
-        print('  Example 8.A: the values at 34152')
-    # the sentences after Corollary 8.8 (n = 4, a = 3)
+        print('  Example 10.A: the values at 34152')
+    # the sentences after Corollary 9.8 (n = 4, a = 3)
     e = tuple(range(4)); Tr = Traces(4); q3 = {0: 1, 1: 1, 2: 1}
     got = {}
     for w in ('3214', '3412', '4231'):
@@ -1115,11 +1115,11 @@ def check_onerow(nmax):
         got[w] = (pstr(first), pstr(padd(Tr.phi((3, 1), K(P(w))), first, -1)))
     assert got == {'3214': ('1 + 2q + 2q^2 + q^3', '0'), '3412': ('0', 'q + 2q^2 + q^3'),
                    '4231': ('q + 2q^2 + 2q^3 + q^4', 'q^2 + q^3')}, got
-    print('  after Corollary 8.8: [3]_q Phi^(3)_1 and the difference at 3214, 3412, 4231')
+    print('  after Corollary 9.8: [3]_q Phi^(3)_1 and the difference at 3214, 3412, 4231')
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Section 8.3 (second part) and 8.4: reduction of the rank, symmetry at the end vertices, partial traces
+# Sections 10 and 11: reduction of the rank, symmetry at the end vertices, partial traces
 # ---------------------------------------------------------------------------------------------------------------
 
 _P1 = lambda s: tuple(int(a) - 1 for a in s)
@@ -1160,7 +1160,7 @@ def bar(A):
     return out
 
 
-# ---- the maps pr and partial of Lemma 8.12 ---------------------------------------------------------------------
+# ---- the maps pr and partial of Lemma 10.2 ---------------------------------------------------------------------
 
 def pr(A):
     n = len(next(iter(A))) if A else 0
@@ -1210,12 +1210,12 @@ def check_rank_reduction(nmax):
             for a in small:
                 for b in small:
                     h = times_T(times_s(T(a), s), b)               # T_a T_s T_b
-                    assert partial(h) == times_T(T(a), b) and not pr(h), ('Lemma 8.12, partial', a, b)
+                    assert partial(h) == times_T(T(a), b) and not pr(h), ('Lemma 10.2, partial', a, b)
             for x in perms:
                 Tx = T(x); bx = bar(Tx)
-                assert partial(bx) == scale(bar(partial(Tx)), {-1: 1}), ('Lemma 8.12, bar and partial', x)
-                assert pr(bx) == hadd(bar(pr(Tx)), scale(bar(partial(Tx)), {-1: 1, 0: -1})), ('Lemma 8.12, bar and pr', x)
-                assert lam(Tx) == lam(restrict(partial(Tx))), ('Lemma 8.12, trace recursion', x)
+                assert partial(bx) == scale(bar(partial(Tx)), {-1: 1}), ('Lemma 10.2, bar and partial', x)
+                assert pr(bx) == hadd(bar(pr(Tx)), scale(bar(partial(Tx)), {-1: 1, 0: -1})), ('Lemma 10.2, bar and pr', x)
+                assert lam(Tx) == lam(restrict(partial(Tx))), ('Lemma 10.2, trace recursion', x)
         cnt = strings = 0
         for w in perms:
             if w[n - 1] == n - 1:
@@ -1227,23 +1227,23 @@ def check_rank_reduction(nmax):
             for u, p in e.items():
                 f = {}
                 for j, c in p.items():
-                    assert c > 0, ('Theorem 8.13, positivity', w, u)
-                    assert 2 * j <= Lw - L(u) - 1, ('Theorem 8.13, degree bound', w, u)
+                    assert c > 0, ('Theorem 10.3, positivity', w, u)
+                    assert 2 * j <= Lw - L(u) - 1, ('Theorem 10.3, degree bound', w, u)
                     f = padd(f, pmul({0: c}, qint(Lw - L(u) - 2 * j, j)))
                     strings += c
                 want[u] = f
-            assert A == want, ('Theorem 8.13, formula', w)
+            assert A == want, ('Theorem 10.3, formula', w)
             cnt += len(e)
-            if n <= 5:                                             # Corollary 8.14 and its recursion
+            if n <= 5:                                             # Corollary 10.4 and its recursion
                 val = {}
                 for u, f in want.items():
                     val = padd(val, pmul(f, lam(K(u))))
-                assert val == lam(Kw) and symuni(val, Lw - n + 1), ('Corollary 8.14', w)
+                assert val == lam(Kw) and symuni(val, Lw - n + 1), ('Corollary 10.4', w)
         if n <= 5:
             for w in small:
                 assert not lam(K(w))
-        print(f'  n = {n}: Theorem 8.13 at every w outside S_{n - 1}: {cnt} non-zero e_(u,w), {strings} strings'
-              + ('; Lemma 8.12 on the T basis; Corollary 8.14 at every K_w' if n <= 5 else ''))
+        print(f'  n = {n}: Theorem 10.3 at every w outside S_{n - 1}: {cnt} non-zero e_(u,w), {strings} strings'
+              + ('; Lemma 10.2 on the T basis; Corollary 10.4 at every K_w' if n <= 5 else ''))
 
 
 def check_example():
@@ -1258,7 +1258,7 @@ def check_example():
     lv = {u: pstr(lam(K(_P1(u)))) for u in A}
     assert L(w) == 5 and L(_P1('3412')) == 4 and e == {'3412': '1'} and A == {'3412': '1'} and lv == {'3412': '1 + q'}
     assert pstr(lam(K(w))) == '1 + q'
-    print('  Example 8.B: 2431: pr = K_231, partial = (1 + q) K_231, lambda_4 = 1 + q;  34152: pr =', e,
+    print('  Example 10.B: 2431: pr = K_231, partial = (1 + q) K_231, lambda_4 = 1 + q;  34152: pr =', e,
           ' partial =', A, ' lambda_4 =', lv, ' lambda_5 =', pstr(lam(K(w))))
     return e, A, lv
 
@@ -1269,25 +1269,25 @@ def check_symmetry(nmax):
         for x in itertools.permutations(range(n)):
             Tx = T(x); bx = bar(Tx)
             for a in range(1, n + 1):
-                assert Phi(a, 0, e, bx) == pmul({1 - a: 1}, pbar(Phi(a, 0, e, Tx))), ('Proposition 8.15, v = 1', x, a)
-                assert Phi(a, n - 1, e, bx) == pmul({a - 1: 1}, pbar(Phi(a, n - 1, e, Tx))), ('Proposition 8.15, v = n', x, a)
+                assert Phi(a, 0, e, bx) == pmul({1 - a: 1}, pbar(Phi(a, 0, e, Tx))), ('Proposition 11.1, v = 1', x, a)
+                assert Phi(a, n - 1, e, bx) == pmul({a - 1: 1}, pbar(Phi(a, n - 1, e, Tx))), ('Proposition 11.1, v = n', x, a)
         for m in range(1, n + 1):                                  # the computation in the proof
             c = tuple(range(1, m)) + (0,)
             for d in itertools.permutations(range(n - m)):
                 x = c + tuple(m + y for y in d)
                 for a in range(1, n + 1):
                     want = {1 - a: (-1) ** (m - a) * sgn(d)} if m >= a else {}
-                    assert Phi(a, 0, e, bar(T(x))) == want, ('proof of Proposition 8.15', x, a)
+                    assert Phi(a, 0, e, bar(T(x))) == want, ('proof of Proposition 11.1', x, a)
         for w in itertools.permutations(range(n)):
             for a in range(1, n + 1):
                 for v, c2 in ((0, L(w) - a + 1), (n - 1, L(w) + a - 1)):
                     p = Phi(a, v, e, K(w))
                     assert not p or (min(p) + max(p) == c2 and all(p.get(k, 0) == p.get(c2 - k, 0) for k in p)), \
-                        ('Proposition 8.15 at K_w', w, a, v)
-        print(f'  n = {n}: Proposition 8.15 on every T_x and at every K_w')
+                        ('Proposition 11.1 at K_w', w, a, v)
+        print(f'  n = {n}: Proposition 11.1 on every T_x and at every K_w')
 
 
-# ---- the partial traces of Proposition 8.16; values are dicts {partition mu: polynomial}, in the basis h_mu -------
+# ---- the partial traces of Proposition 11.2; values are dicts {partition mu: polynomial}, in the basis h_mu -------
 
 def sadd(a, b, s=None):
     out = dict(a)
@@ -1340,13 +1340,13 @@ def check_partial_traces(nmax):
                 for x in perms:
                     Tx = T(x)
                     for i in range(1, n - 1):
-                        assert PT.B(r, left_s(Tx, i)) == PT.B(r, times_s(Tx, i)), ('Proposition 8.16(1)', x, r, i)
+                        assert PT.B(r, left_s(Tx, i)) == PT.B(r, times_s(Tx, i)), ('Proposition 11.2(1)', x, r, i)
             for m in range(1, n + 1):
                 c = tuple(range(1, m)) + (0,)
                 for d in itertools.permutations(range(n - m)):
                     x = c + tuple(m + y for y in d)
-                    assert PT.B(r, T(x)) == (PT.ch(d) if m == r else {}), ('Proposition 8.16(2)', x, r)
-        # second formula of (22) on the T basis: <h_mu, e_k> = [mu = (1^k)]
+                    assert PT.B(r, T(x)) == (PT.ch(d) if m == r else {}), ('Proposition 11.2(2)', x, r)
+        # second formula of (23) on the T basis: <h_mu, e_k> = [mu = (1^k)]
         e = tuple(range(n))
         for x in perms:
             Bx = {r: PT.B(r, T(x)).get((1,) * (n - r), {}) for r in range(1, n + 1)}
@@ -1354,8 +1354,8 @@ def check_partial_traces(nmax):
                 alt = {}
                 for r in range(a, n + 1):
                     alt = padd(alt, pmul({0: (-1) ** (r - a)}, Bx[r]))
-                assert {k: v for k, v in alt.items() if v} == dict(Phi_T(a, 0, e, x)), ('equation (22), second formula', x, a)
-        msg = f'  n = {n}: Proposition 8.16(1)' + ('' if n <= 4 else ' (not run)') + ', (2) and the second formula of (22) on the T basis'
+                assert {k: v for k, v in alt.items() if v} == dict(Phi_T(a, 0, e, x)), ('equation (23), second formula', x, a)
+        msg = f'  n = {n}: Proposition 11.2(1)' + ('' if n <= 4 else ' (not run)') + ', (2) and the second formula of (23) on the T basis'
         if n >= 3:
             with tempfile.TemporaryDirectory() as tmp:
                 out = os.path.join(tmp, 'p1.pkl')
@@ -1393,7 +1393,7 @@ def check_partial_traces(nmax):
                             nu = tuple(sorted(mu + ((a - r,) if a > r else ()), reverse=True))
                             rhs = sadd(rhs, {nu: p})
                     got = PT.B(r, Kw)
-                    assert got == rhs, ('Proposition 8.16(3)', w, r, got, rhs)
+                    assert got == rhs, ('Proposition 11.2(3)', w, r, got, rhs)
                     # Schur-positivity (part (4)): h_mu = sum_nu K_{nu,mu} s_nu
                     for nu in parts(n - r):
                         cf = {}
@@ -1401,7 +1401,7 @@ def check_partial_traces(nmax):
                             kk = kostka(nu, mu) if mu else 1
                             if kk:
                                 cf = padd(cf, pmul({0: kk}, p))
-                        assert all(c > 0 for c in cf.values()), ('Proposition 8.16(4)', w, r, nu)
+                        assert all(c > 0 for c in cf.values()), ('Proposition 11.2(4)', w, r, nu)
                     nonzero += bool(got)
             msg += f'; (3) and (4) at every K_w ({nonzero} non-zero values)'
         print(msg)
@@ -1412,7 +1412,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--nmax', type=int, default=5)
     ap.add_argument('--find-interior', action='store_true',
-                    help='recompute interior_vertex_coefficients.json (Remark 8.10) and exit')
+                    help='recompute interior_vertex_coefficients.json (Remark 9.10) and exit')
     args = ap.parse_args()
     if args.find_interior:
         find_interior(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'interior_vertex_coefficients.json'))
@@ -1686,18 +1686,18 @@ def main():
     # after Corollary 6.5: the staircase (3,2,1) has exactly two addable dominoes
     assert sorted(border_strips((3, 2, 1), 2)) == [((3, 2, 1, 1, 1), 1), ((5, 2, 1), 0)]
     print('  after Corollary 6.5: s_321 p_2 = s_521 - s_32111')
-    print('== Section 7: unimodality ==')
+    print('== Sections 7-8: unimodality ==')
     check_unimodal_section(nmax)
-    print('== Section 8: the end vertices ==')
+    print('== Section 9: the end vertices ==')
     check_section8(nmax)
     check_interior(nmax)
     check_onerow(nmax)
-    print('  Lemma 8.12, Theorem 8.13, Corollary 8.14 (reduction of the rank, one row)')
+    print('  Lemma 10.2, Theorem 10.3, Corollary 10.4 (reduction of the rank, one row)')
     check_rank_reduction(nmax)
     check_example()
-    print('  Proposition 8.15 (symmetry at the end vertices)')
+    print('  Proposition 11.1 (symmetry at the end vertices)')
     check_symmetry(nmax)
-    print('  Proposition 8.16 (partial traces)')
+    print('  Proposition 11.2 (partial traces)')
     check_partial_traces(nmax)
     print('all checks passed')
 

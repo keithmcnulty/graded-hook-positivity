@@ -1,15 +1,15 @@
-"""The terms of the hook formula (16) (Theorem 7.20), and Proposition 7.19.
+"""The terms of the hook formula (17) (Theorem 8.11), and Proposition 8.10.
 
 Notation: depth-k supports Z (span m), multiplicities M^(k)_Z(w) in Lambda_{n-m}[q], transition characters
 B_{Z -> Z'} in Lambda_{m-m'}[q] (Z of depth k+1, Z' of depth k). Let id_k = 'k:12..k' be the depth-k support of the
-torus-fixed flags; id_0 = point, B_{Z -> id_0} := [m]_q h_m. Telescoping Proposition 7.14(3) gives (16):
+torus-fixed flags; id_0 = point, B_{Z -> id_0} := [m]_q h_m. Telescoping Proposition 8.5(3) gives (17):
 
     c_{(a,1^b),w}(q) = sum_{k=0}^{b} sum_{Z of depth k+1} [h_{(a,1^{m-k-a})}] B_{Z -> id_k}(q) * <M^(k+1)_Z(w), e_{n-m}>(q),
 
 with first factor beta_c(q) and second factor varsigma_c(w)(q) (Z = 'm:c').
-TESTS printed: (16) against the hook values of hooks_table.py (computed independently from class polynomials); every
-term in N[q], symmetric about l(w)/2 and unimodal; Proposition 7.19 (the transition characters into id_k are
-multiples of the trivial character); every support has a generator with small LIS (Proposition 7.15).
+TESTS printed: (17) against the hook values of hooks_table.py (computed independently from class polynomials); every
+term in N[q], symmetric about l(w)/2 and unimodal; Proposition 8.10 (the transition characters into id_k are
+multiples of the trivial character); every support has a generator with small LIS (Proposition 8.6).
 With HOOK_TERMS=path in the environment, every term is also written to path as one JSON object per line.
 Usage: hook_chain_steps.py n hooks_n.npz K1.pkl K2.pkl .. KR.pkl   (transition pickles K{k}_stepchar.pkl beside them)
 
